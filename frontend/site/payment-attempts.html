@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>诺影婚照 · 支付尝试历史</title>
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body>
+  <div class="nav">
+    <div class="container nav-inner">
+      <div class="brand">诺影婚照<small>Payment Attempts</small></div>
+      <div class="nav-links">
+        <a class="nav-link" data-nav="index" href="index.html">首页</a>
+        <a class="nav-link" data-nav="upload" href="upload.html">试拍</a>
+        <a class="nav-link" data-nav="templates" href="templates.html">模板</a>
+        <a class="nav-link" data-nav="studio" href="studio.html">工作台</a>
+        <a class="nav-link" data-nav="pricing" href="pricing.html">价格</a>
+        <a class="nav-link active" data-nav="account" href="account.html">我的</a>
+      </div>
+    </div>
+  </div>
+
+  <section class="section container">
+    <div class="section-head">
+      <div>
+        <h2>支付尝试历史</h2>
+        <p>这里按时间倒序展示所有支付尝试。你可以配合订单详情页一起看某个后端订单的多次支付路径，也可以直接在账户页查看整体支付健康情况。</p>
+      </div>
+    </div>
+
+    <div class="kpi-grid" id="attempt-kpi"></div>
+    <div class="timeline-card" style="margin-top: 18px;">
+      <strong>支付尝试列表</strong>
+      <div id="attempt-list" class="timeline-list" style="margin-top: 12px;"></div>
+    </div>
+  </section>
+
+  <div class="toast" id="toast"></div>
+  <script src="assets/app.js"></script>
+  <script src="assets/experience.js"></script>
+  <script src="assets/experience-extra.js"></script>
+  <script>
+    const { markActiveNav, consumeToast, getState, toast } = window.NuoyingSite;
+    markActiveNav('account');
+    consumeToast();
+
+    function getAttempts() {
+      const state = getState();
+      const params = new URLSearchParams(window.location.search);
+      const backendOrderNo = params.get('backendOrderNo');
+      if (!backendOrderNo) {
+        return state.orderHistory;
+      }
+      return state.orderHistory.filter((item) => item.backendOrderNo === backendOrderNo);
+    }
+
+    function renderKpi(attempts) {
+      const successCount = attempts.filter((item) => item.paymentStatus === 'paid').length;
+      const failureCount = attempts.filter((item) => ['failed', 'canceled', 'expired'].includes(item.paymentStatus)).length;
+      const processingCount = attempts.filter((item) => !item.paymentStatus || item.paymentStatus === 'pending').length;
+      document.getElementById('attempt-kpi').innerHTML = `
+        <div class="metric-card"><span class="metric-label">总尝试次数</span><div class="metric-value">${attempts.length}</div></div>
+        <div class="metric-card"><span class="metric-label">成功次数</span><div class="metric-value">${successCount}</div></div>
+        <div class="metric-card"><span class="metric-label">失败次数</span><div class="metric-value">${failureCount}</div></div>
+        <div class="metric-card"><span class="metric-label">处理中</span><div class="metric-value">${processingCount}</div></div>
+      `;
+    }
+
+    function renderAttempts() {
+      const attempts = getAttempts();
+      renderKpi(attempts);
+      if (!attempts.length) {
+        document.getElementById('attempt-list').innerHTML = '<div class="empty-card"><strong>暂无支付尝试</strong><div class="muted">请先从支付页或账户页发起一条支付链路。</div></div>';
+        return;
+      }
+
+      document.getElementById('attempt-list').innerHTML = attempts.map((item) => `
+        <div class="timeline-item ${item.paymentStatus === 'paid' ? 'done' : ''}">
+          <div class="summary-pair"><span>本地订单号</span><span>${item.id}</span></div>
+          <div class="summary-pair"><span>后端订单号</span><span>${item.backendOrderNo || '-'}</span></div>
+          <div class="summary-pair"><span>支付单号</span><span>${item.paymentNo || '-'}</span></div>
+          <div class="summary-pair"><span>支付状态</span><span>${item.paymentStatus || 'pending'}</span></div>
+          <div class="summary-pair"><span>支付通道</span><span>${item.paymentProvider || '-'}</span></div>
+          <div class="summary-pair"><span>支付方式</span><span>${item.paymentMethod || '-'}</span></div>
+          <div class="summary-pair"><span>地区 / 币种</span><span>${item.country || '-'} / ${item.currency || '-'}</span></div>
+          <div class="summary-pair"><span>模板 / 结果</span><span>${item.templateName} / ${item.resultName}</span></div>
+          ${item.paymentFailureReason ? `<div class="notice" style="margin-top: 12px; border-color: rgba(239, 68, 68, 0.12); background: rgba(239, 68, 68, 0.06);">失败原因：${item.paymentFailureReason}</div>` : ''}
+          <div class="page-actions" style="margin-top: 12px;">
+            <button class="btn btn-secondary" onclick="window.location.href='order-detail.html?orderId=${encodeURIComponent(item.id)}'">查看详情</button>
+            <button class="btn btn-ghost" onclick="window.location.href='account.html'">返回账户页</button>
+          </div>
+          <div class="muted" style="margin-top: 12px;">创建时间：${item.createdAt}</div>
+        </div>
+      `).join('');
+
+      toast('已恢复支付尝试历史');
+    }
+
+    renderAttempts();
+  </script>
+</body>
+</html>

@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>诺影婚照 · 支付完成</title>
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body>
+  <div class="nav">
+    <div class="container nav-inner">
+      <div class="brand">诺影婚照<small>Payment Completed</small></div>
+      <div class="nav-links">
+        <a class="nav-link" data-nav="index" href="index.html">首页</a>
+        <a class="nav-link" data-nav="upload" href="upload.html">试拍</a>
+        <a class="nav-link" data-nav="templates" href="templates.html">模板</a>
+        <a class="nav-link" data-nav="studio" href="studio.html">工作台</a>
+        <a class="nav-link" data-nav="pricing" href="pricing.html">价格</a>
+        <a class="nav-link active" data-nav="account" href="account.html">我的</a>
+      </div>
+    </div>
+  </div>
+
+  <section class="section container">
+    <div class="split-layout">
+      <div>
+        <div class="card">
+          <div class="eyebrow">支付完成</div>
+          <h1 style="margin:16px 0 8px; font-size:42px; letter-spacing:-0.04em;">高清权益已解锁</h1>
+          <p class="body-copy">这页模拟真实支付完成页：优先显示订单状态、支付通道、收银台链接和下一步动作。如果用户支付后从第三方页面返回，这里就是最合适的落点。</p>
+          <div class="hero-actions">
+            <button class="btn btn-primary" onclick="window.location.href='account.html'">进入我的订单</button>
+            <button class="btn btn-secondary" onclick="window.location.href='studio.html'">继续生成新婚照</button>
+          </div>
+        </div>
+
+        <div class="timeline-card" style="margin-top: 16px;">
+          <strong>支付状态恢复</strong>
+          <div id="payment-recovery" class="timeline-list" style="margin-top: 12px;"></div>
+        </div>
+      </div>
+
+      <div class="summary-card sticky">
+        <strong>支付完成摘要</strong>
+        <div id="success-summary" class="summary-list" style="margin-top: 12px;"></div>
+        <div class="notice" style="margin-top: 16px;">正式环境里建议这页通过 `orderNo` 或 `paymentNo` 查询服务端状态，而不是只依赖前端本地状态。这样用户换设备、刷新页面也能恢复支付结果。</div>
+      </div>
+    </div>
+  </section>
+
+  <div class="toast" id="toast"></div>
+  <script src="assets/app.js"></script>
+  <script src="assets/experience.js"></script>
+  <script src="assets/experience-extra.js"></script>
+  <script>
+    const {
+      markActiveNav,
+      consumeToast,
+      getState,
+      patchState,
+      getBackendOrder,
+      getPaymentSession,
+      completePurchase,
+      ensureBackendFulfillment,
+      toast,
+      go,
+    } = window.NuoyingSite;
+    markActiveNav('account');
+    consumeToast();
+
+    function sleep(ms) {
+      return new Promise((resolve) => setTimeout(resolve, ms));
+    }
+
+    function hasRecorded(paymentNo, paymentStatus) {
+      const state = getState();
+      return state.orderHistory.some((item) => item.paymentNo === paymentNo && item.paymentStatus === paymentStatus);
+    }
+
+    function renderFallback(state) {
+      document.getElementById('success-summary').innerHTML = `
+        <div class="summary-pair"><span>本地订单号</span><span>${state.latestOrderId || '-'}</span></div>
+        <div class="summary-pair"><span>后端订单号</span><span>${state.latestBackendOrderNo || '-'}</span></div>
+        <div class="summary-pair"><span>支付单号</span><span>${state.latestPaymentNo || '-'}</span></div>
+        <div class="summary-pair"><span>支付通道</span><span>${state.latestPaymentProvider || '-'}</span></div>
+        <div class="summary-pair"><span>支付状态</span><span>${state.latestPaymentStatus || '-'}</span></div>
+        <div class="summary-pair"><span>收银台地址</span><span>${state.latestCheckoutUrl || '-'}</span></div>
+      `;
+    }
+
+    function renderRemoteSummary(state, payment) {
+      document.getElementById('success-summary').innerHTML = `
+        <div class="summary-pair"><span>本地订单号</span><span>${state.latestOrderId || '-'}</span></div>
+        <div class="summary-pair"><span>后端订单号</span><span>${state.latestBackendOrderNo || '-'}</span></div>
+        <div class="summary-pair"><span>支付单号</span><span>${payment.payment_no}</span></div>
+        <div class="summary-pair"><span>支付通道</span><span>${payment.provider}</span></div>
+        <div class="summary-pair"><span>接入模式</span><span>${payment.provider_mode || '-'}</span></div>
+        <div class="summary-pair"><span>支付状态</span><span>${payment.status}</span></div>
+        <div class="summary-pair"><span>收银台地址</span><span>${payment.checkout_url}</span></div>
+      `;
+    }
+
+    async function restoreStatus() {
+      renderFallback(getState());
+      const items = [];
+      const maxAttempts = 6;
+
+      for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+        const state = getState();
+        let order = null;
+        let payment = null;
+        const round = [];
+
+        round.push(`<div class="timeline-item"><strong>状态轮询</strong><div class="muted">第 ${attempt} 次恢复订单与支付状态</div></div>`);
+
+        if (state.latestBackendOrderNo) {
+          try {
+            order = await getBackendOrder(state.latestBackendOrderNo);
+            round.push(`<div class="timeline-item done"><strong>订单状态</strong><div class="muted">${order.order_no} · ${order.status} · ${order.currency}</div></div>`);
+          } catch (error) {
+            round.push(`<div class="timeline-item"><strong>订单状态恢复失败</strong><div class="muted">${error.message}</div></div>`);
+          }
+        } else {
+          round.push('<div class="timeline-item"><strong>暂无后端订单号</strong><div class="muted">当前仍可用本地状态展示结果。</div></div>');
+        }
+
+        if (state.latestPaymentNo) {
+          try {
+            payment = await getPaymentSession(state.latestPaymentNo);
+            patchState({
+              latestPaymentProvider: payment.provider,
+              latestPaymentStatus: payment.status,
+              latestCheckoutUrl: payment.checkout_url,
+              latestPaymentFailureReason: payment.failure_reason || null,
+            });
+            renderRemoteSummary(getState(), payment);
+            round.push(`<div class="timeline-item done"><strong>支付状态</strong><div class="muted">${payment.payment_no} · ${payment.provider} · ${payment.status}</div></div>`);
+          } catch (error) {
+            round.push(`<div class="timeline-item"><strong>支付状态恢复失败</strong><div class="muted">${error.message}</div></div>`);
+          }
+        } else {
+          round.push('<div class="timeline-item"><strong>暂无支付单号</strong><div class="muted">说明支付流程还未真正走到会话层。</div></div>');
+        }
+
+        items.splice(0, items.length, ...round);
+
+        if (payment && ['failed', 'canceled', 'expired'].includes(payment.status)) {
+          items.push('<div class="timeline-item"><strong>支付结果已变更</strong><div class="muted">当前支付会话不是成功状态，页面将切换到失败页。</div></div>');
+          document.getElementById('payment-recovery').innerHTML = items.join('');
+          toast('检测到支付未完成，正在跳转失败页');
+          setTimeout(() => go('payment-failed.html'), 700);
+          return;
+        }
+
+        if (payment && payment.status === 'paid' && (!order || order.status === 'paid')) {
+          const backendOrderNo = order ? order.order_no : state.latestBackendOrderNo;
+          if (backendOrderNo) {
+            try {
+              await ensureBackendFulfillment(backendOrderNo);
+              items.push('<div class="timeline-item done"><strong>????</strong><div class="muted">????????????????????????</div></div>');
+            } catch (error) {
+              items.push(`<div class="timeline-item"><strong>??????</strong><div class="muted">${error.message}</div></div>`);
+            }
+          }
+          if (!hasRecorded(payment.payment_no, 'paid')) {
+            completePurchase({
+              backendOrderNo,
+              paymentNo: payment.payment_no,
+              checkoutUrl: payment.checkout_url,
+              paymentProvider: payment.provider,
+              providerMode: payment.provider_mode,
+              paymentStatus: payment.status,
+              paymentMethodCode: order ? order.payment_method : state.selectedPaymentMethod,
+              planId: order ? order.plan_id : state.selectedPlan,
+              planName: order ? order.plan_name : undefined,
+              printOptionId: order ? order.print_option_id : state.selectedPrintOption,
+              printOptionName: order ? order.print_option_name : undefined,
+              templateId: order ? order.template_code : state.selectedTemplate,
+              templateName: order ? order.template_name : undefined,
+              resultId: order ? order.result_code : state.selectedResult,
+              resultName: order ? order.result_name : undefined,
+              billingMode: order ? order.billing_mode : state.billingMode,
+              currency: order ? order.currency : state.selectedCurrency,
+              country: order ? order.country : state.selectedCountry,
+            });
+          }
+          items.push('<div class="timeline-item done"><strong>????</strong><div class="muted">?????????????????????</div></div>');
+          document.getElementById('payment-recovery').innerHTML = items.join('');
+          toast('??????????');
+          return;
+        }
+
+        if (attempt < maxAttempts) {
+          items.push('<div class="timeline-item"><strong>等待下一次轮询</strong><div class="muted">支付平台回调可能有延迟，页面会继续自动恢复。</div></div>');
+          document.getElementById('payment-recovery').innerHTML = items.join('');
+          await sleep(1200);
+        }
+      }
+
+      items.push('<div class="timeline-item"><strong>恢复超时</strong><div class="muted">暂未拿到最终支付成功状态，你可以稍后刷新页面，或去失败页 / 账户页查看最新情况。</div></div>');
+      document.getElementById('payment-recovery').innerHTML = items.join('');
+      toast('支付状态仍在同步中');
+    }
+
+    restoreStatus();
+  </script>
+</body>
+</html>
+

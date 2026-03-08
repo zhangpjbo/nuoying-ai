@@ -1,0 +1,49 @@
+﻿{
+  "providers": [
+    {
+      "provider": "gemini",
+      "variants": [
+        {
+          "alias": "preview",
+          "model_name": "gemini-2.5-flash-image",
+          "use_case": "大量预览图",
+          "queue_tiers": ["trial", "paid"],
+          "fallback_to": "gemini-3.1-flash-image-preview"
+        },
+        {
+          "alias": "preview_backup",
+          "model_name": "gemini-3.1-flash-image-preview",
+          "use_case": "预览降级与灰度模型",
+          "queue_tiers": ["paid", "trial"],
+          "fallback_to": "gemini-2.5-flash-image"
+        },
+        {
+          "alias": "hd",
+          "model_name": "gemini-3-pro-image-preview",
+          "use_case": "高清与打印版",
+          "queue_tiers": ["paid"],
+          "fallback_to": "gemini-2.5-flash-image"
+        }
+      ]
+    },
+    {
+      "provider": "grok",
+      "variants": [
+        {
+          "alias": "preview",
+          "model_name": "grok-imagine-image",
+          "use_case": "创意风格预览",
+          "queue_tiers": ["trial", "paid"],
+          "fallback_to": "grok-imagine-image"
+        },
+        {
+          "alias": "hd",
+          "model_name": "grok-imagine-image",
+          "use_case": "创意高质量图像生成",
+          "queue_tiers": ["paid"],
+          "fallback_to": "grok-imagine-image"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>诺影婚照 · 对账视图</title>
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body>
+  <div class="nav">
+    <div class="container nav-inner">
+      <div class="brand">诺影婚照<small>Reconciliation</small></div>
+      <div class="nav-links">
+        <a class="nav-link" data-nav="index" href="index.html">首页</a>
+        <a class="nav-link" data-nav="upload" href="upload.html">试拍</a>
+        <a class="nav-link" data-nav="templates" href="templates.html">模板</a>
+        <a class="nav-link" data-nav="studio" href="studio.html">工作台</a>
+        <a class="nav-link" data-nav="pricing" href="pricing.html">价格</a>
+        <a class="nav-link active" data-nav="account" href="account.html">我的</a>
+      </div>
+    </div>
+  </div>
+
+  <section class="section container">
+    <div class="card">
+      <div class="eyebrow">对账视图</div>
+      <div class="queue-head" style="margin-top:14px; align-items:end;">
+        <div>
+          <h1 style="margin:0 0 8px; font-size:40px; letter-spacing:-0.04em;">支付、退款、净额一屏查看</h1>
+          <p class="body-copy" style="margin:0; max-width: 860px;">这页用于模拟财务与运营协作时最常用的视图：看成功支付总额、退款申请金额、预估净额，以及所有 payment / refund 流水。</p>
+        </div>
+        <div class="page-actions">
+          <button class="btn btn-secondary" onclick="window.location.href='admin-console.html'">返回管理台</button>
+          <button class="btn btn-primary" onclick="window.location.href='pricing.html'">继续创建订单</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="kpi-grid" id="finance-kpi" style="margin-top: 18px;"></div>
+
+    <div class="timeline-card" style="margin-top: 18px;">
+      <div class="queue-head">
+        <strong>Ledger</strong>
+        <div class="tag-row" id="ledger-filters"></div>
+      </div>
+      <div class="table-like" style="margin-top: 14px;">
+        <div class="table-row table-head">
+          <div>Entry</div>
+          <div>Type / Status</div>
+          <div>Order / Payment</div>
+          <div>Provider / Currency</div>
+          <div>Amount</div>
+        </div>
+        <div id="ledger-list"></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="toast" id="toast"></div>
+  <script src="assets/app.js"></script>
+  <script src="assets/experience.js"></script>
+  <script src="assets/experience-extra.js"></script>
+  <script>
+    const { markActiveNav, consumeToast, getReconciliationOverview, toast } = window.NuoyingSite;
+    markActiveNav('account');
+    consumeToast();
+
+    const filters = [
+      { id: 'all', label: 'All' },
+      { id: 'payment', label: 'Payments' },
+      { id: 'refund', label: 'Refunds' },
+    ];
+
+    let activeFilter = 'all';
+    let cachedLedger = [];
+
+    function formatMoney(minor, currency) {
+      const value = Number(minor || 0) / 100;
+      return `${value.toFixed(2)} ${currency || ''}`.trim();
+    }
+
+    function renderFilters() {
+      document.getElementById('ledger-filters').innerHTML = filters.map((item) => `
+        <button class="filter-chip ${activeFilter === item.id ? 'active' : ''}" data-filter="${item.id}">${item.label}</button>
+      `).join('');
+      document.querySelectorAll('[data-filter]').forEach((button) => {
+        button.onclick = () => {
+          activeFilter = button.dataset.filter;
+          renderLedger();
+        };
+      });
+    }
+
+    function renderKpi(metrics) {
+      document.getElementById('finance-kpi').innerHTML = `
+        <div class="metric-card"><span class="metric-label">Gross Paid</span><div class="metric-value">${formatMoney(metrics.gross_paid_minor, 'CNY')}</div></div>
+        <div class="metric-card"><span class="metric-label">Refund Requested</span><div class="metric-value">${formatMoney(metrics.refund_requested_minor, 'CNY')}</div></div>
+        <div class="metric-card"><span class="metric-label">Estimated Net</span><div class="metric-value">${formatMoney(metrics.estimated_net_minor, 'CNY')}</div></div>
+        <div class="metric-card"><span class="metric-label">Successful Payments</span><div class="metric-value">${metrics.successful_payments || 0}</div></div>
+      `;
+    }
+
+    function renderLedger() {
+      const rows = activeFilter === 'all' ? cachedLedger : cachedLedger.filter((item) => item.entry_type === activeFilter);
+      if (!rows.length) {
+        document.getElementById('ledger-list').innerHTML = '<div class="empty-card" style="margin-top: 14px;"><strong>No ledger entries</strong><div class="muted">Create paid orders or refund requests to see reconciliation data here.</div></div>';
+        return;
+      }
+      document.getElementById('ledger-list').innerHTML = rows.map((item) => `
+        <div class="table-row">
+          <div>
+            <strong>${item.entry_no}</strong>
+            <div class="muted">${item.occurred_at || '-'}</div>
+          </div>
+          <div>
+            ${item.entry_type}<br />
+            <span class="status-chip ${item.status === 'paid' || item.status === 'requested' ? 'warning' : 'success'}">${item.status}</span>
+          </div>
+          <div>
+            ${item.order_no || '-'}<br />
+            <span class="muted">${item.payment_no || '-'}</span>
+          </div>
+          <div>
+            ${item.provider || '-'}<br />
+            <span class="muted">${item.currency || '-'}</span>
+          </div>
+          <div>
+            <strong>${formatMoney(item.amount_minor, item.currency)}</strong>
+            <div class="muted">${item.summary || '-'}</div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function renderPage() {
+      renderFilters();
+      try {
+        const data = await getReconciliationOverview();
+        cachedLedger = data.ledger || [];
+        renderKpi(data.metrics || {});
+        renderLedger();
+      } catch {
+        document.getElementById('finance-kpi').innerHTML = `
+          <div class="metric-card"><span class="metric-label">Gross Paid</span><div class="metric-value">0.00</div></div>
+          <div class="metric-card"><span class="metric-label">Refund Requested</span><div class="metric-value">0.00</div></div>
+          <div class="metric-card"><span class="metric-label">Estimated Net</span><div class="metric-value">0.00</div></div>
+          <div class="metric-card"><span class="metric-label">Successful Payments</span><div class="metric-value">0</div></div>
+        `;
+        cachedLedger = [];
+        renderLedger();
+        toast('Reconciliation API not available');
+      }
+    }
+
+    renderPage();
+  </script>
+</body>
+</html>

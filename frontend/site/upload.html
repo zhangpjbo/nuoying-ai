@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>诺影婚照 · 上传照片</title>
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body>
+  <div class="nav">
+    <div class="container nav-inner">
+      <div class="brand"><span data-i18n="诺影婚照">诺影婚照</span><small data-i18n="Upload Flow">Upload Flow</small></div>
+      <div class="nav-links">
+        <a class="nav-link" data-nav="index" href="index.html" data-i18n="首页">首页</a>
+        <a class="nav-link active" data-nav="upload" href="upload.html" data-i18n="试拍">试拍</a>
+        <a class="nav-link" data-nav="templates" href="templates.html" data-i18n="模板">模板</a>
+        <a class="nav-link" data-nav="studio" href="studio.html" data-i18n="工作台">工作台</a>
+        <a class="nav-link" data-nav="pricing" href="pricing.html" data-i18n="价格">价格</a>
+        <a class="nav-link" data-nav="account" href="account.html" data-i18n="我的">我的</a>
+      </div>
+    </div>
+  </div>
+
+  <section class="section container">
+    <div class="stepper">
+      <div class="step-pill active" data-i18n="1. 上传照片">1. 上传照片</div>
+      <div class="step-pill" data-i18n="2. 选择模板">2. 选择模板</div>
+      <div class="step-pill" data-i18n="3. 生成预览">3. 生成预览</div>
+      <div class="step-pill" data-i18n="4. 购买与打印">4. 购买与打印</div>
+    </div>
+
+    <div class="section-head">
+      <div>
+        <h2 data-i18n="上传夫妻照片">上传夫妻照片</h2>
+        <p>这一页现在支持真实文件选择。流程会先向后端申请上传签名，再模拟对象存储直传，最后登记素材并拿到素材 ID，后续生成任务直接使用这些 ID。</p>
+      </div>
+    </div>
+
+    <div class="split-layout">
+      <div>
+        <div class="notice" data-i18n="当前演示链路：选本地图片 → `POST /api/v1/assets/upload-token` → 模拟对象存储直传 → `POST /api/v1/assets` → 更新素材列表。后续接真实对象存储时，前端结构可直接复用。">当前演示链路：选本地图片 → `POST /api/v1/assets/upload-token` → 模拟对象存储直传 → `POST /api/v1/assets` → 更新素材列表。后续接真实对象存储时，前端结构可直接复用。</div>
+
+        <div class="grid-2" style="margin-top: 14px;">
+          <div class="upload-card" id="groom-card">
+            <div class="icon-box">新郎</div>
+            <strong data-i18n="上传新郎照片">上传新郎照片</strong>
+            <div class="muted" data-i18n="建议 3~6 张，正脸清晰、无遮挡、自然表情。">建议 3~6 张，正脸清晰、无遮挡、自然表情。</div>
+            <input id="groom-file-input" type="file" accept="image/*" style="display: none;" />
+            <button class="btn btn-secondary" id="choose-groom-btn" data-i18n="选择新郎照片">选择新郎照片</button>
+            <button class="btn btn-primary" id="upload-groom-btn" disabled>开始上传新郎素材</button>
+            <div class="footer-note" id="groom-selected">尚未选择文件</div>
+            <div class="footer-note" id="groom-meta">尚未上传</div>
+          </div>
+          <div class="upload-card" id="bride-card">
+            <div class="icon-box">新娘</div>
+            <strong data-i18n="上传新娘照片">上传新娘照片</strong>
+            <div class="muted" data-i18n="建议 3~6 张，避免过度滤镜，角度适度丰富。">建议 3~6 张，避免过度滤镜，角度适度丰富。</div>
+            <input id="bride-file-input" type="file" accept="image/*" style="display: none;" />
+            <button class="btn btn-secondary" id="choose-bride-btn" data-i18n="选择新娘照片">选择新娘照片</button>
+            <button class="btn btn-primary" id="upload-bride-btn" disabled>开始上传新娘素材</button>
+            <div class="footer-note" id="bride-selected">尚未选择文件</div>
+            <div class="footer-note" id="bride-meta">尚未上传</div>
+          </div>
+        </div>
+
+        <div class="info-card" style="margin-top: 14px;">
+          <strong data-i18n="上传建议">上传建议</strong>
+          <div class="check-list" id="upload-checklist" style="margin-top: 12px;"></div>
+        </div>
+
+        <div class="info-card" style="margin-top: 14px;">
+          <strong data-i18n="已上传素材列表">已上传素材列表</strong>
+          <div class="grid-2" style="margin-top: 12px;">
+            <div>
+              <div class="muted" data-i18n="新郎素材">新郎素材</div>
+              <div id="groom-asset-list" class="timeline-list" style="margin-top: 10px;"></div>
+            </div>
+            <div>
+              <div class="muted" data-i18n="新娘素材">新娘素材</div>
+              <div id="bride-asset-list" class="timeline-list" style="margin-top: 10px;"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="info-card" style="margin-top: 14px;">
+          <label class="inline-status" style="cursor: pointer; align-items: start;">
+            <input id="auth-checkbox" type="checkbox" style="width: 18px; height: 18px; margin-top: 2px; accent-color: #7c3aed;" />
+            <span data-i18n="我已获得双方肖像授权，同意仅用于婚照生成演示。">我已获得双方肖像授权，同意仅用于婚照生成演示。</span>
+          </label>
+          <div class="footer-note" data-i18n="正式上线建议把肖像授权、隐私政策、素材有效期写清楚，这会直接影响信任感和纠纷成本。">正式上线建议把肖像授权、隐私政策、素材有效期写清楚，这会直接影响信任感和纠纷成本。</div>
+        </div>
+
+        <div class="page-actions">
+          <button class="btn btn-secondary" id="reset-upload-btn" data-i18n="清空本页进度">清空本页进度</button>
+          <button class="btn btn-primary" id="to-templates-btn" disabled data-i18n="下一步：选择模板">下一步：选择模板</button>
+        </div>
+      </div>
+
+      <div class="summary-card sticky">
+        <strong data-i18n="当前上传状态">当前上传状态</strong>
+        <div id="upload-summary" class="summary-list" style="margin-top: 12px;"></div>
+        <div class="notice" style="margin-top: 16px;" data-i18n="最节省服务器的做法就是：业务后端只做签名和登记，不中转原图。这样你的 Go 服务只处理轻请求，真正的大文件走对象存储。">最节省服务器的做法就是：业务后端只做签名和登记，不中转原图。这样你的 Go 服务只处理轻请求，真正的大文件走对象存储。</div>
+      </div>
+    </div>
+  </section>
+
+  <div class="toast" id="toast"></div>
+  <script src="assets/app.js"></script>
+  <script src="assets/experience.js"></script>
+  <script src="assets/experience-extra.js"></script>
+  <script>
+    const { markActiveNav, consumeToast, getState, patchState, fetchAssets, uploadSelectedFile, toast, go, t, tf } = window.NuoyingSite;
+    markActiveNav('upload');
+    consumeToast();
+
+    const selectedFiles = {
+      groom: null,
+      bride: null,
+    };
+
+    const checklist = [
+      { id: 'groomUploaded', label: '新郎素材已准备' },
+      { id: 'brideUploaded', label: '新娘素材已准备' },
+      { id: 'authorizationChecked', label: '肖像授权已确认' },
+    ];
+
+    function formatSize(size) {
+      if (!size) return '0 KB';
+      if (size >= 1024 * 1024) return `${(size / 1024 / 1024).toFixed(1)} MB`;
+      return `${Math.ceil(size / 1024)} KB`;
+    }
+
+    function renderSelectedFiles() {
+      document.getElementById('groom-selected').textContent = selectedFiles.groom
+        ? tf('已选择：{name} · {size}', { name: selectedFiles.groom.name, size: formatSize(selectedFiles.groom.size) })
+        : t('尚未选择文件');
+      document.getElementById('bride-selected').textContent = selectedFiles.bride
+        ? tf('已选择：{name} · {size}', { name: selectedFiles.bride.name, size: formatSize(selectedFiles.bride.size) })
+        : t('尚未选择文件');
+      document.getElementById('upload-groom-btn').disabled = !selectedFiles.groom;
+      document.getElementById('upload-bride-btn').disabled = !selectedFiles.bride;
+    }
+
+    function renderUploadMeta(state) {
+      const groom = state.groomLastUpload;
+      const bride = state.brideLastUpload;
+      document.getElementById('groom-meta').textContent = groom
+        ? tf('素材 ID：{id} · {name}', { id: groom.id, name: groom.fileName })
+        : t('尚未上传');
+      document.getElementById('bride-meta').textContent = bride
+        ? tf('素材 ID：{id} · {name}', { id: bride.id, name: bride.fileName })
+        : t('尚未上传');
+    }
+
+    function renderAssetList(role, items) {
+      const targetId = role === 'groom' ? 'groom-asset-list' : 'bride-asset-list';
+      const target = document.getElementById(targetId);
+      if (!items.length) {
+        target.innerHTML = `
+          <div class="empty-card">
+            <strong>${t('暂无素材')}</strong>
+            <div class="muted">${t('上传后会显示素材 ID、尺寸和文件大小。')}</div>
+          </div>
+        `;
+        return;
+      }
+
+      target.innerHTML = items.map((item) => `
+        <div class="timeline-item">
+          <div class="summary-pair"><span>${t('素材 ID')}</span><span>${item.id}</span></div>
+          <div class="summary-pair"><span>${t('文件名')}</span><span>${item.file_name}</span></div>
+          <div class="summary-pair"><span>${t('尺寸')}</span><span>${item.width} ? ${item.height}</span></div>
+          <div class="summary-pair"><span>${t('大小')}</span><span>${formatSize(item.file_size)}</span></div>
+        </div>
+      `).join('');
+    }
+
+    async function refreshAssetLists() {
+      try {
+        const [groomData, brideData] = await Promise.all([
+          fetchAssets('groom_photo'),
+          fetchAssets('bride_photo'),
+        ]);
+        renderAssetList('groom', groomData.items || []);
+        renderAssetList('bride', brideData.items || []);
+      } catch (error) {
+        renderAssetList('groom', []);
+        renderAssetList('bride', []);
+      }
+    }
+
+    function syncUploadPage() {
+      const state = getState();
+      const ready = state.groomUploaded && state.brideUploaded && state.authorizationChecked;
+      document.getElementById('groom-card').classList.toggle('done', state.groomUploaded);
+      document.getElementById('bride-card').classList.toggle('done', state.brideUploaded);
+      document.getElementById('auth-checkbox').checked = state.authorizationChecked;
+      document.getElementById('to-templates-btn').disabled = !ready;
+      renderUploadMeta(state);
+      renderSelectedFiles();
+
+      document.getElementById('upload-checklist').innerHTML = checklist.map((item) => `
+        <div class="check-item ${state[item.id] ? 'done' : ''}">
+          <strong>${item.label}</strong>
+          <div class="muted">${state[item.id] ? t('已完成，可以进入下一步。') : t('等待用户完成。')}</div>
+        </div>
+      `).join('');
+
+      document.getElementById('upload-summary').innerHTML = `
+        <div class="summary-pair"><span>${t('新郎素材')}</span><span>${state.groomUploaded ? tf('已上传 {count} 份', { count: state.groomAssetIds.length }) : t('未上传')}</span></div>
+        <div class="summary-pair"><span>${t('新娘素材')}</span><span>${state.brideUploaded ? tf('已上传 {count} 份', { count: state.brideAssetIds.length }) : t('未上传')}</span></div>
+        <div class="summary-pair"><span>${t('授权确认')}</span><span>${state.authorizationChecked ? t('已确认') : t('未确认')}</span></div>
+        <div class="summary-pair"><span>${t('新郎最新素材')}</span><span>${state.groomLastUpload ? state.groomLastUpload.fileKey : '-'}</span></div>
+        <div class="summary-pair"><span>${t('新娘最新素材')}</span><span>${state.brideLastUpload ? state.brideLastUpload.fileKey : '-'}</span></div>
+        <div class="summary-pair"><span>${t('下一步')}</span><span>${ready ? t('可选模板') : t('继续完善素材')}</span></div>
+      `;
+    }
+
+    async function doUpload(role) {
+      const buttonId = role === 'groom' ? 'upload-groom-btn' : 'upload-bride-btn';
+      const button = document.getElementById(buttonId);
+      const originalText = button.textContent;
+      button.disabled = true;
+      button.textContent = t('上传处理中...');
+      try {
+        const file = selectedFiles[role];
+        const result = await uploadSelectedFile(role, file);
+        selectedFiles[role] = null;
+        syncUploadPage();
+        await refreshAssetLists();
+        toast(tf('已完成{role}素材上传，素材 ID {id}', { role: t(role === 'groom' ? '新郎' : '新娘'), id: result.asset.id }));
+      } catch (error) {
+        toast(error.message || t('上传流程失败'));
+      } finally {
+        button.disabled = false;
+        button.textContent = originalText;
+        renderSelectedFiles();
+      }
+    }
+
+    function bindFileInput(role) {
+      const inputId = role === 'groom' ? 'groom-file-input' : 'bride-file-input';
+      const chooseId = role === 'groom' ? 'choose-groom-btn' : 'choose-bride-btn';
+      const input = document.getElementById(inputId);
+      document.getElementById(chooseId).onclick = () => input.click();
+      input.onchange = () => {
+        selectedFiles[role] = input.files && input.files[0] ? input.files[0] : null;
+        renderSelectedFiles();
+      };
+    }
+
+    document.getElementById('upload-groom-btn').onclick = () => doUpload('groom');
+    document.getElementById('upload-bride-btn').onclick = () => doUpload('bride');
+
+    document.getElementById('auth-checkbox').onchange = (event) => {
+      patchState({ authorizationChecked: event.target.checked });
+      syncUploadPage();
+    };
+
+    document.getElementById('reset-upload-btn').onclick = () => {
+      selectedFiles.groom = null;
+      selectedFiles.bride = null;
+      document.getElementById('groom-file-input').value = '';
+      document.getElementById('bride-file-input').value = '';
+      patchState({
+        groomUploaded: false,
+        brideUploaded: false,
+        groomAssetIds: [],
+        brideAssetIds: [],
+        groomLastUpload: null,
+        brideLastUpload: null,
+        authorizationChecked: false,
+        selectedTemplate: null,
+        selectedTemplateId: null,
+        selectedResult: null,
+        generated: false,
+        selectedPlan: null,
+        purchased: false,
+        currentJobId: null,
+        currentJobNo: null,
+        currentJobStatus: null,
+        currentJobProgress: 0,
+        currentStage: null,
+      });
+      syncUploadPage();
+      renderAssetList('groom', []);
+      renderAssetList('bride', []);
+      toast(t('已清空上传页相关状态'));
+    };
+
+    document.getElementById('to-templates-btn').onclick = () => go('templates.html');
+
+    bindFileInput('groom');
+    bindFileInput('bride');
+    syncUploadPage();
+    refreshAssetLists();
+  </script>
+</body>
+</html>

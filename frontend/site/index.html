@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>诺影婚照 · AI 婚照生成与打印</title>
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body>
+  <div class="nav">
+    <div class="container nav-inner">
+      <div class="brand"><span data-i18n="诺影婚照">诺影婚照</span><small data-i18n="Nuoying AI Wedding Studio">Nuoying AI Wedding Studio</small></div>
+      <div class="nav-links">
+        <a class="nav-link active" data-nav="index" href="index.html" data-i18n="首页">首页</a>
+        <a class="nav-link" data-nav="upload" href="upload.html" data-i18n="试拍">试拍</a>
+        <a class="nav-link" data-nav="templates" href="templates.html" data-i18n="模板">模板</a>
+        <a class="nav-link" data-nav="studio" href="studio.html" data-i18n="工作台">工作台</a>
+        <a class="nav-link" data-nav="pricing" href="pricing.html" data-i18n="价格">价格</a>
+        <a class="nav-link" data-nav="account" href="account.html" data-i18n="我的">我的</a>
+      </div>
+    </div>
+  </div>
+
+  <section class="page-hero container">
+    <div class="hero-grid">
+      <div>
+        <div class="eyebrow" data-i18n="可点击交互原型 · H5 / Web 首期版本">可点击交互原型 · H5 / Web 首期版本</div>
+        <h1>上传夫妻照片，<br />几分钟看到可打印婚照预览。</h1>
+        <p>这版不是静态效果图，而是已经拆成真实多页面的产品骨架：包含上传、模板选择、生成预览、积分 / 订阅购买、账户与打印闭环，适合你直接判断产品流程是不是你想要的。</p>
+        <div class="hero-actions">
+          <button class="btn btn-primary" id="hero-start-btn">开始免费试拍</button>
+          <button class="btn btn-secondary" onclick="window.location.href='templates.html'" data-i18n="先看模板">先看模板</button>
+        </div>
+        <div class="metric-grid" style="margin-top: 24px;">
+          <div class="metric-card"><span class="metric-label" data-i18n="首屏主目标">首屏主目标</span><div class="metric-value" data-i18n="开始试拍">开始试拍</div></div>
+          <div class="metric-card"><span class="metric-label" data-i18n="核心成交点">核心成交点</span><div class="metric-value" data-i18n="选中预览后付费">选中预览后付费</div></div>
+          <div class="metric-card"><span class="metric-label" data-i18n="支付模型">支付模型</span><div class="metric-value" data-i18n="订阅 + 积分">订阅 + 积分</div></div>
+          <div class="metric-card"><span class="metric-label" data-i18n="后续加值">后续加值</span><div class="metric-value" data-i18n="打印交付">打印交付</div></div>
+        </div>
+      </div>
+      <div class="hero-preview">
+        <div class="mock-browser">
+          <div class="mock-topbar">
+            <span class="mock-dot"></span>
+            <span class="mock-dot"></span>
+            <span class="mock-dot"></span>
+          </div>
+          <div class="mock-body">
+            <div class="grid-2">
+              <div class="preview-box"><strong data-i18n="韩式简约">韩式简约</strong><span class="badge" data-i18n="像本人">像本人</span></div>
+              <div class="preview-box"><strong data-i18n="森系草坪">森系草坪</strong><span class="badge" data-i18n="高转化">高转化</span></div>
+            </div>
+            <div class="summary-card" style="margin-top: 14px;">
+              <strong data-i18n="当前体验进度">当前体验进度</strong>
+              <div class="summary-list" id="hero-progress"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section container">
+    <div class="section-head">
+      <div>
+        <h2 data-i18n="产品链路为什么这样排">产品链路为什么这样排</h2>
+        <p>先让用户快速试拍，再在结果页做成交，最后把打印和会员作为加值项。这样更符合低成本启动，也更适合你当前服务器资源有限的情况。</p>
+      </div>
+    </div>
+    <div class="flow-grid">
+      <div class="info-card"><strong>1. 上传素材</strong><div class="muted">只要求用户上传双方照片并确认授权，降低第一步摩擦。</div></div>
+      <div class="info-card"><strong>2. 选模板</strong><div class="muted">优先展示成功率高、容易成交的 6 个场景。</div></div>
+      <div class="info-card"><strong>3. 看预览</strong><div class="muted">先给低门槛预览，再引导用户选择最喜欢的一张。</div></div>
+      <div class="info-card"><strong>4. 购买与打印</strong><div class="muted">用积分包、订阅、打印礼盒完成变现闭环。</div></div>
+    </div>
+  </section>
+
+  <section class="section container">
+    <div class="section-head">
+      <div>
+        <h2 data-i18n="首期最值得验证的能力">首期最值得验证的能力</h2>
+        <p>这四块能力是你后续真正决定产品能不能跑起来的关键，也对应你前面关心的生成、支付、打印和多 Key 并发问题。</p>
+      </div>
+    </div>
+    <div class="capability-grid">
+      <div class="card"><strong>双人一致性</strong><div class="footer-note">确保夫妻二人的面部与神态自然，不要一眼 AI 感。</div></div>
+      <div class="card"><strong>模板爆款化</strong><div class="footer-note">模板数量先少后多，优先爆款风格，不做大而全。</div></div>
+      <div class="card"><strong>支付组合</strong><div class="footer-note">单次积分包负责低门槛成交，会员订阅负责长期复购。</div></div>
+      <div class="card"><strong>打印交付</strong><div class="footer-note">把电子交付和打印礼盒拆开，形成自然加购。</div></div>
+    </div>
+  </section>
+
+  <section class="section container">
+    <div class="section-head">
+      <div>
+        <h2 data-i18n="你这款产品的变现建议">你这款产品的变现建议</h2>
+        <p>不是只卖一次婚照，而是做成“试拍 → 解锁高清 → 打印 → 会员留存”的组合营收模型。</p>
+      </div>
+    </div>
+    <div class="grid-3">
+      <div class="card"><strong>积分包</strong><div class="footer-note">适合首单成交，定价灵活，也方便把失败返还、补偿、活动券接进来。</div></div>
+      <div class="card"><strong>订阅会员</strong><div class="footer-note">适合摄影工作室、情侣反复生成、节日营销活动，能提高现金流稳定性。</div></div>
+      <div class="card"><strong>打印礼盒</strong><div class="footer-note">适合提高客单价，也是 AI 产品里最容易做出“实体价值感”的一环。</div></div>
+    </div>
+  </section>
+
+  <div class="toast" id="toast"></div>
+  <script src="assets/app.js"></script>
+  <script src="assets/experience.js"></script>
+  <script src="assets/experience-extra.js"></script>
+  <script>
+    const { markActiveNav, consumeToast, getState, currentStepLabel, flowProgress, go, t, tf } = window.NuoyingSite;
+    markActiveNav('index');
+    consumeToast();
+
+    function renderHeroProgress() {
+      const state = getState();
+      const progress = flowProgress(state);
+      const rows = [
+        tf('当前阶段：{value}', { value: currentStepLabel(state) }),
+        tf('已完成步骤：{done} / {total}', { done: progress - 1, total: 4 }),
+        tf('已生成次数：{count} 次', { count: state.generationCount }),
+        tf('最近订单：{value}', { value: state.latestOrderId || t('暂无') }),
+      ];
+      document.getElementById('hero-progress').innerHTML = rows.map((row) => `<div class="summary-pair"><span>${row}</span><span class="muted">${t('演示数据')}</span></div>`).join('');
+      document.getElementById('hero-start-btn').textContent = progress > 1 ? t('继续当前体验') : t('开始免费试拍');
+      document.getElementById('hero-start-btn').onclick = () => {
+        if (state.purchased) return go('account.html');
+        if (state.generated && state.selectedResult) return go('pricing.html');
+        if (state.selectedTemplate) return go('studio.html');
+        if (state.groomUploaded && state.brideUploaded) return go('templates.html');
+        go('upload.html');
+      };
+    }
+
+    renderHeroProgress();
+  </script>
+</body>
+</html>

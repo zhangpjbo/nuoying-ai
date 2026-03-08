@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>诺影婚照 · 套餐与支付</title>
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body>
+  <div class="nav">
+    <div class="container nav-inner">
+      <div class="brand">诺影婚照<small>Pricing & Billing</small></div>
+      <div class="nav-links">
+        <a class="nav-link" data-nav="index" href="index.html">首页</a>
+        <a class="nav-link" data-nav="upload" href="upload.html">试拍</a>
+        <a class="nav-link" data-nav="templates" href="templates.html">模板</a>
+        <a class="nav-link" data-nav="studio" href="studio.html">工作台</a>
+        <a class="nav-link active" data-nav="pricing" href="pricing.html">价格</a>
+        <a class="nav-link" data-nav="account" href="account.html">我的</a>
+      </div>
+    </div>
+  </div>
+
+  <section class="section container">
+    <div class="stepper">
+      <div class="step-pill">1. 上传照片</div>
+      <div class="step-pill">2. 选择模板</div>
+      <div class="step-pill">3. 生成预览</div>
+      <div class="step-pill active">4. 购买与打印</div>
+    </div>
+
+    <div class="section-head">
+      <div>
+        <h2>全球支付、订阅与打印组合</h2>
+        <p>这一页现在会按市场和币种加载不同支付方式：国内可走微信 / 支付宝，海外可走 Stripe 卡支付、PayPal、Apple Pay、Google Pay。流程已经接到后端订单、支付会话和 webhook 回调接口。</p>
+      </div>
+    </div>
+
+    <div class="pricing-grid">
+      <div>
+        <div class="info-card">
+          <strong>目标市场</strong>
+          <div class="filter-row" id="market-row" style="margin-top: 12px;"></div>
+          <div class="footer-note">首期建议默认中国大陆 + CNY，上线海外时再逐步放开 Stripe / PayPal / Apple Pay / Google Pay。</div>
+        </div>
+
+        <div class="info-card" style="margin-top: 14px;">
+          <strong>支付模式</strong>
+          <div class="filter-row" id="billing-mode-row" style="margin-top: 12px;"></div>
+        </div>
+
+        <div class="info-card" style="margin-top: 14px;">
+          <strong>套餐选择</strong>
+          <div class="plan-grid" id="plan-grid" style="margin-top: 12px;"></div>
+        </div>
+
+        <div class="info-card" style="margin-top: 14px;">
+          <strong>打印交付</strong>
+          <div class="option-grid" id="print-grid" style="margin-top: 12px;"></div>
+        </div>
+
+        <div class="info-card" style="margin-top: 14px;">
+          <strong>支付方式</strong>
+          <div class="notice" id="payment-source">正在读取支付方式...</div>
+          <div class="option-grid" id="payment-grid" style="margin-top: 12px;"></div>
+        </div>
+      </div>
+
+      <div class="summary-card sticky">
+        <strong>订单摘要</strong>
+        <div id="pricing-summary" class="summary-list" style="margin-top: 12px;"></div>
+        <div class="page-actions">
+          <button class="btn btn-secondary" onclick="window.location.href='studio.html'">返回工作台</button>
+          <button class="btn btn-primary" id="pay-btn" disabled>创建订单并支付</button>
+          <button class="btn btn-ghost" id="pay-fail-btn" disabled>模拟支付失败</button>
+        </div>
+        <div class="notice" id="pricing-note" style="margin-top: 16px;">完成支付后，页面会模拟用户跳转全球收银台，并通过 webhook 演示支付成功或失败后的订单状态变化。</div>
+      </div>
+    </div>
+  </section>
+
+  <div class="toast" id="toast"></div>
+  <script src="assets/app.js"></script>
+  <script src="assets/experience.js"></script>
+  <script src="assets/experience-extra.js"></script>
+  <script>
+    const {
+      markActiveNav,
+      consumeToast,
+      catalogs,
+      getState,
+      patchState,
+      getPlanById,
+      getPrintOptionById,
+      getPaymentMethodById,
+      getTemplateById,
+      fetchPaymentMethods,
+      createBackendOrder,
+      createCheckoutSession,
+      confirmPaymentSession,
+      recordPaymentAttempt,
+      completePurchase,
+      toast,
+      t,
+      tf,
+      go,
+    } = window.NuoyingSite;
+
+    markActiveNav('pricing');
+    consumeToast();
+
+    const billingModes = [
+      { id: 'credits', label: '单次积分包' },
+      { id: 'subscription', label: '会员订阅' },
+    ];
+
+    const markets = [
+      { country: 'CN', currency: 'CNY', label: '中国大陆' },
+      { country: 'US', currency: 'USD', label: '美国' },
+      { country: 'GB', currency: 'GBP', label: '英国' },
+      { country: 'SG', currency: 'SGD', label: '新加坡' },
+      { country: 'DE', currency: 'EUR', label: '欧盟' },
+    ];
+
+    const priceTable = {
+      CNY: {
+        plans: { 'credit-lite': 99, 'credit-standard': 199, 'credit-print': 299, 'sub-month': 199, 'sub-quarter': 499 },
+        prints: { 'digital-only': 0, 'print-basic': 39, 'print-album': 99 },
+        symbol: '￥',
+      },
+      USD: {
+        plans: { 'credit-lite': 15, 'credit-standard': 29, 'credit-print': 42, 'sub-month': 29, 'sub-quarter': 69 },
+        prints: { 'digital-only': 0, 'print-basic': 6, 'print-album': 14 },
+        symbol: '$',
+      },
+      GBP: {
+        plans: { 'credit-lite': 12, 'credit-standard': 24, 'credit-print': 34, 'sub-month': 24, 'sub-quarter': 58 },
+        prints: { 'digital-only': 0, 'print-basic': 5, 'print-album': 11 },
+        symbol: '￡',
+      },
+      EUR: {
+        plans: { 'credit-lite': 14, 'credit-standard': 27, 'credit-print': 39, 'sub-month': 27, 'sub-quarter': 64 },
+        prints: { 'digital-only': 0, 'print-basic': 5, 'print-album': 13 },
+        symbol: '€',
+      },
+      SGD: {
+        plans: { 'credit-lite': 20, 'credit-standard': 39, 'credit-print': 55, 'sub-month': 39, 'sub-quarter': 95 },
+        prints: { 'digital-only': 0, 'print-basic': 8, 'print-album': 18 },
+        symbol: 'S$',
+      },
+    };
+
+    function currencyConfig(currency) {
+      return priceTable[currency] || priceTable.CNY;
+    }
+
+    function amountMinor(amount) {
+      return Math.round(amount * 100);
+    }
+
+    function priceLabel(amount, currency) {
+      const config = currencyConfig(currency);
+      return `${config.symbol}${amount}${currency === 'CNY' ? '' : ` ${currency}`}`;
+    }
+
+    function currentPlanPrice(planId) {
+      const state = getState();
+      return currencyConfig(state.selectedCurrency).plans[planId] || 0;
+    }
+
+    function currentPrintPrice(printId) {
+      const state = getState();
+      return currencyConfig(state.selectedCurrency).prints[printId] || 0;
+    }
+
+    function renderMarkets() {
+      const state = getState();
+      document.getElementById('market-row').innerHTML = markets.map((market) => `
+        <button class="filter-chip ${state.selectedCountry === market.country && state.selectedCurrency === market.currency ? 'active' : ''}" data-market="${market.country}|${market.currency}">${t(market.label)}</button>
+      `).join('');
+      document.querySelectorAll('[data-market]').forEach((button) => {
+        button.onclick = async () => {
+          const [country, currency] = button.dataset.market.split('|');
+          patchState({ selectedCountry: country, selectedCurrency: currency, selectedPaymentMethod: null, purchased: false });
+          renderMarkets();
+          renderPlans();
+          renderPrintOptions();
+          await refreshPaymentMethods();
+          renderSummary();
+        };
+      });
+    }
+
+    function renderBillingModes() {
+      const state = getState();
+      document.getElementById('billing-mode-row').innerHTML = billingModes.map((mode) => `
+        <button class="filter-chip ${state.billingMode === mode.id ? 'active' : ''}" data-mode="${mode.id}">${t(mode.label)}</button>
+      `).join('');
+      document.querySelectorAll('[data-mode]').forEach((button) => {
+        button.onclick = async () => {
+          patchState({ billingMode: button.dataset.mode, selectedPlan: null, selectedPaymentMethod: null, purchased: false });
+          renderBillingModes();
+          renderPlans();
+          await refreshPaymentMethods();
+          renderSummary();
+        };
+      });
+    }
+
+    function currentPlans() {
+      return getState().billingMode === 'subscription' ? catalogs.subscriptionPlans : catalogs.creditPlans;
+    }
+
+    function renderPlans() {
+      const state = getState();
+      document.getElementById('plan-grid').innerHTML = currentPlans().map((plan) => `
+        <button class="plan-card ${state.selectedPlan === plan.id ? 'selected' : ''}" data-plan="${plan.id}">
+          <span class="badge">${t(state.billingMode === 'subscription' ? '长期留存' : '主力成交')}</span>
+          <strong style="margin-top: 12px; display: block;">${plan.name}</strong>
+          <div class="price-figure">${priceLabel(currentPlanPrice(plan.id), state.selectedCurrency)}</div>
+          <div class="muted">${plan.desc}</div>
+          <div class="summary-pair"><span>${t('权益')}</span><span>${plan.points}</span></div>
+          <div class="summary-pair"><span>${t('交付')}</span><span>${plan.deliverables}</span></div>
+        </button>
+      `).join('');
+      document.querySelectorAll('[data-plan]').forEach((button) => {
+        button.onclick = () => {
+          patchState({ selectedPlan: button.dataset.plan, purchased: false });
+          renderPlans();
+          renderSummary();
+          toast('已选择套餐');
+        };
+      });
+    }
+
+    function renderPrintOptions() {
+      const state = getState();
+      document.getElementById('print-grid').innerHTML = catalogs.printOptions.map((option) => `
+        <button class="option-card ${state.selectedPrintOption === option.id ? 'selected' : ''}" data-print="${option.id}">
+          <strong>${option.name}</strong>
+          <div class="price-figure" style="font-size: 28px; margin-top: 8px;">${priceLabel(currentPrintPrice(option.id), state.selectedCurrency)}</div>
+          <div class="muted">${option.desc}</div>
+        </button>
+      `).join('');
+      document.querySelectorAll('[data-print]').forEach((button) => {
+        button.onclick = () => {
+          patchState({ selectedPrintOption: button.dataset.print, purchased: false });
+          renderPrintOptions();
+          renderSummary();
+        };
+      });
+    }
+
+    function renderPaymentMethods() {
+      const state = getState();
+      if (!catalogs.paymentMethods.length) {
+        document.getElementById('payment-grid').innerHTML = `
+          <div class="empty-card">
+            <strong>${t('当前市场暂无可用支付方式')}</strong>
+            <div class="muted">${t('你可以切换市场，或在后端增加对应支付提供商。')}</div>
+          </div>
+        `;
+        return;
+      }
+
+      document.getElementById('payment-grid').innerHTML = catalogs.paymentMethods.map((method) => `
+        <button class="option-card ${state.selectedPaymentMethod === method.id ? 'selected' : ''}" data-paymethod="${method.id}">
+          <strong>${method.name}</strong>
+          <div class="muted">${method.desc}</div>
+          <div class="summary-pair"><span>${t('通道')}</span><span>${method.provider}</span></div>
+          <div class="summary-pair"><span>${t('模式')}</span><span>${method.checkoutMode}</span></div>
+        </button>
+      `).join('');
+      document.querySelectorAll('[data-paymethod]').forEach((button) => {
+        button.onclick = () => {
+          patchState({ selectedPaymentMethod: button.dataset.paymethod, purchased: false });
+          renderPaymentMethods();
+          renderSummary();
+        };
+      });
+    }
+
+    async function refreshPaymentMethods() {
+      const state = getState();
+      document.getElementById('payment-source').textContent = t('正在从后端读取支付方式...');
+      const methods = await fetchPaymentMethods(state.selectedCountry, state.selectedCurrency, state.billingMode);
+      document.getElementById('payment-source').textContent = methods.length
+        ? tf('支付方式来源：后端接口（{country} / {currency}）', { country: state.selectedCountry, currency: state.selectedCurrency })
+        : t('支付方式来源：无可用支付方式');
+      if (!methods.find((item) => item.id === state.selectedPaymentMethod)) {
+        patchState({ selectedPaymentMethod: methods[0] ? methods[0].id : null });
+      }
+      renderPaymentMethods();
+    }
+
+    function renderSummary() {
+      const state = getState();
+      const template = getTemplateById(state.selectedTemplate);
+      const result = catalogs.results.find((item) => item.id === state.selectedResult);
+      const plan = getPlanById(state.selectedPlan);
+      const printOption = getPrintOptionById(state.selectedPrintOption);
+      const paymentMethod = getPaymentMethodById(state.selectedPaymentMethod);
+      const planAmount = plan ? currentPlanPrice(plan.id) : 0;
+      const printAmount = printOption ? currentPrintPrice(printOption.id) : 0;
+      const totalAmount = planAmount + printAmount;
+      const readyToPay = Boolean(state.selectedResult && state.selectedPlan && state.selectedPrintOption && state.selectedPaymentMethod);
+
+      document.getElementById('pricing-summary').innerHTML = `
+        <div class="summary-pair"><span>${t('已选模板')}</span><span>${template ? template.name : t('未选择')}</span></div>
+        <div class="summary-pair"><span>${t('已选结果')}</span><span>${result ? result.name : t('未选择')}</span></div>
+        <div class="summary-pair"><span>${t('目标市场')}</span><span>${state.selectedCountry}</span></div>
+        <div class="summary-pair"><span>${t('结算币种')}</span><span>${state.selectedCurrency}</span></div>
+        <div class="summary-pair"><span>${t('支付模式')}</span><span>${t(state.billingMode === 'subscription' ? '会员订阅' : '单次积分包')}</span></div>
+        <div class="summary-pair"><span>${t('当前套餐')}</span><span>${plan ? plan.name : t('未选择')}</span></div>
+        <div class="summary-pair"><span>${t('打印方案')}</span><span>${printOption ? printOption.name : '-'}</span></div>
+        <div class="summary-pair"><span>${t('支付方式')}</span><span>${paymentMethod ? paymentMethod.name : '-'}</span></div>
+        <div class="summary-pair"><span>${t('套餐金额')}</span><span>${priceLabel(planAmount, state.selectedCurrency)}</span></div>
+        <div class="summary-pair"><span>${t('打印金额')}</span><span>${priceLabel(printAmount, state.selectedCurrency)}</span></div>
+        <div class="summary-pair"><span>${t('订单总额')}</span><span>${priceLabel(totalAmount, state.selectedCurrency)}</span></div>
+      `;
+
+      document.getElementById('pay-btn').disabled = !readyToPay;
+      document.getElementById('pricing-note').textContent = state.selectedResult
+        ? t('点击后将依次执行：创建订单 → 创建收银台会话 → 确认支付成功 → 解锁高清。')
+        : t('请先回工作台选择一张预览图，否则支付逻辑不完整。');
+    }
+
+    async function payNow(simulatedStatus = 'paid') {
+      const state = getState();
+      if (!state.selectedResult) {
+        toast('请先回工作台选择结果图');
+        go('studio.html');
+        return;
+      }
+
+      const plan = getPlanById(state.selectedPlan);
+      const printOption = getPrintOptionById(state.selectedPrintOption);
+      const paymentMethod = getPaymentMethodById(state.selectedPaymentMethod);
+      const template = getTemplateById(state.selectedTemplate);
+      const result = catalogs.results.find((item) => item.id === state.selectedResult);
+      const totalAmount = currentPlanPrice(plan.id) + currentPrintPrice(printOption.id);
+      const payBtn = document.getElementById('pay-btn');
+      const originalText = payBtn.textContent;
+      payBtn.disabled = true;
+      payBtn.textContent = t('下单中...');
+
+      try {
+        const backendOrder = await createBackendOrder({
+          order_type: 'wedding_photo',
+          billing_mode: state.billingMode,
+          plan_id: plan.id,
+          plan_name: plan.name,
+          template_code: template ? template.id : '',
+          template_name: template ? template.name : '',
+          result_code: result ? result.id : '',
+          result_name: result ? result.name : '',
+          print_option_id: printOption.id,
+          print_option_name: printOption.name,
+          payment_method: paymentMethod.id,
+          country: state.selectedCountry,
+          currency: state.selectedCurrency,
+          amount_minor: amountMinor(totalAmount),
+        });
+
+        const session = await createCheckoutSession({
+          order_no: backendOrder.order_no,
+          method_code: paymentMethod.id,
+          country: state.selectedCountry,
+          currency: state.selectedCurrency,
+        });
+
+        patchState({
+          latestBackendOrderNo: backendOrder.order_no,
+          latestPaymentNo: session.payment_no,
+          latestCheckoutUrl: session.checkout_url,
+          latestPaymentProvider: session.provider,
+          latestPaymentStatus: session.status,
+          latestPaymentFailureReason: null,
+        });
+
+        document.getElementById('pricing-note').textContent = tf('已创建 {provider} 收银台会话：{url}', { provider: session.provider, url: session.checkout_url });
+        window.open(session.checkout_url, '_blank', 'noopener');
+        const latestSession = await getPaymentSession(session.payment_no);
+        payBtn.textContent = tf('等待 {provider} 回调...', { provider: latestSession.provider });
+
+        toast(tf('已创建 {provider} 支付会话，正在进入支付处理中页', { provider: latestSession.provider }));
+        setTimeout(() => go(`payment-processing.html?mode=${encodeURIComponent(simulatedStatus)}`), 500);
+        return;
+      } catch (error) {
+        toast(error.message || '支付流程失败');
+      } finally {
+        payBtn.disabled = false;
+        payBtn.textContent = originalText;
+        renderSummary();
+      }
+    }
+
+    document.getElementById('pay-btn').onclick = () => payNow('paid');
+    document.getElementById('pay-fail-btn').onclick = () => payNow('failed');
+
+    async function boot() {
+      renderMarkets();
+      renderBillingModes();
+      renderPlans();
+      renderPrintOptions();
+      await refreshPaymentMethods();
+      renderSummary();
+    }
+
+    boot();
+  </script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

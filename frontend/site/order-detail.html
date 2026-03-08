@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>诺影婚照 · 订单详情</title>
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body>
+  <div class="nav">
+    <div class="container nav-inner">
+      <div class="brand">诺影婚照<small>Order Detail</small></div>
+      <div class="nav-links">
+        <a class="nav-link" data-nav="index" href="index.html">首页</a>
+        <a class="nav-link" data-nav="upload" href="upload.html">试拍</a>
+        <a class="nav-link" data-nav="templates" href="templates.html">模板</a>
+        <a class="nav-link" data-nav="studio" href="studio.html">工作台</a>
+        <a class="nav-link" data-nav="pricing" href="pricing.html">价格</a>
+        <a class="nav-link active" data-nav="account" href="account.html">我的</a>
+      </div>
+    </div>
+  </div>
+
+  <section class="section container">
+    <div class="split-layout">
+      <div>
+        <div class="card">
+          <div class="eyebrow">订单详情</div>
+          <h1 style="margin:16px 0 8px; font-size:42px; letter-spacing:-0.04em;">查看单笔订单与支付尝试</h1>
+          <p class="body-copy">这里聚合展示单笔订单的关键信息、支付状态、失败原因，以及同一个后端订单下的所有支付尝试，方便你从原型层验证支付闭环和重试路径。</p>
+          <div class="hero-actions">
+            <button class="btn btn-secondary" onclick="window.location.href='account.html'">返回账户页</button>
+            <button class="btn btn-secondary" id="detail-fulfillment-btn">查看履约</button>
+            <button class="btn btn-primary" id="detail-attempts-btn">查看支付尝试</button>
+          </div>
+        </div>
+
+        <div class="timeline-card" style="margin-top: 16px;">
+          <strong>同订单支付尝试</strong>
+          <div id="attempt-timeline" class="timeline-list" style="margin-top: 12px;"></div>
+        </div>
+      </div>
+
+      <div class="summary-card sticky">
+        <strong>订单摘要</strong>
+        <div id="order-detail-summary" class="summary-list" style="margin-top: 12px;"></div>
+        <div class="notice" style="margin-top: 16px;">真实项目里，这页通常会从服务端读取订单详情、支付单列表和履约记录。本原型先基于本地状态 + 已接通的订单/支付查询接口做恢复。</div>
+      </div>
+    </div>
+  </section>
+
+  <div class="toast" id="toast"></div>
+  <script src="assets/app.js"></script>
+  <script src="assets/experience.js"></script>
+  <script src="assets/experience-extra.js"></script>
+  <script>
+    const { markActiveNav, consumeToast, getState, getBackendOrder, getPaymentSession, ensureFulfillmentForOrder, getFulfillmentByOrder, toast } = window.NuoyingSite;
+    markActiveNav('account');
+    consumeToast();
+
+    function getCurrentOrder() {
+      const state = getState();
+      const params = new URLSearchParams(window.location.search);
+      const orderId = params.get('orderId');
+      const backendOrderNo = params.get('backendOrderNo');
+      if (orderId) {
+        return state.orderHistory.find((item) => item.id === orderId) || state.orderHistory[0] || null;
+      }
+      if (backendOrderNo) {
+        return state.orderHistory.find((item) => item.backendOrderNo === backendOrderNo) || state.orderHistory[0] || null;
+      }
+      return state.orderHistory[0] || null;
+    }
+
+    function getRelatedAttempts(order) {
+      if (!order) return [];
+      const state = getState();
+      if (order.backendOrderNo) {
+        return state.orderHistory.filter((item) => item.backendOrderNo === order.backendOrderNo);
+      }
+      return state.orderHistory.filter((item) => item.id === order.id);
+    }
+
+    function renderEmpty() {
+      document.getElementById('order-detail-summary').innerHTML = '<div class="empty-card"><strong>暂无订单详情</strong><div class="muted">请先去支付页或账户页完成一条支付链路。</div></div>';
+      document.getElementById('attempt-timeline').innerHTML = '<div class="timeline-item"><strong>暂无支付尝试</strong><div class="muted">当前没有可展示的订单上下文。</div></div>';
+      document.getElementById('detail-attempts-btn').disabled = true;
+      document.getElementById('detail-fulfillment-btn').disabled = true;
+    }
+
+    async function renderOrderDetail() {
+      const order = getCurrentOrder();
+      if (!order) {
+        renderEmpty();
+        return;
+      }
+
+      const attempts = getRelatedAttempts(order);
+      const fulfillment = order.paymentStatus === 'paid' ? (ensureFulfillmentForOrder(order.id), getFulfillmentByOrder(order.id)) : null;
+      let backendOrder = null;
+      let payment = null;
+
+      if (order.backendOrderNo) {
+        try {
+          backendOrder = await getBackendOrder(order.backendOrderNo);
+        } catch {}
+      }
+      if (order.paymentNo) {
+        try {
+          payment = await getPaymentSession(order.paymentNo);
+        } catch {}
+      }
+
+      const failureReason = payment?.failure_reason || order.paymentFailureReason || '-';
+      document.getElementById('order-detail-summary').innerHTML = `
+        <div class="summary-pair"><span>本地订单号</span><span>${order.id}</span></div>
+        <div class="summary-pair"><span>后端订单号</span><span>${order.backendOrderNo || '-'}</span></div>
+        <div class="summary-pair"><span>支付单号</span><span>${order.paymentNo || '-'}</span></div>
+        <div class="summary-pair"><span>支付状态</span><span>${payment?.status || order.paymentStatus || '-'}</span></div>
+        <div class="summary-pair"><span>支付通道</span><span>${payment?.provider || order.paymentProvider || '-'}</span></div>
+        <div class="summary-pair"><span>失败原因</span><span>${failureReason}</span></div>
+        <div class="summary-pair"><span>套餐</span><span>${order.planName}</span></div>
+        <div class="summary-pair"><span>模板 / 结果</span><span>${order.templateName} / ${order.resultName}</span></div>
+        <div class="summary-pair"><span>打印选项</span><span>${order.printOption}</span></div>
+        <div class="summary-pair"><span>地区 / 币种</span><span>${order.country || '-'} / ${order.currency || '-'}</span></div>
+        <div class="summary-pair"><span>订单状态</span><span>${backendOrder?.status || '-'}</span></div>
+        <div class="summary-pair"><span>履约状态</span><span>${fulfillment?.stageLabel || '-'}</span></div>
+      `;
+
+      document.getElementById('attempt-timeline').innerHTML = attempts.map((item, index) => `
+        <div class="timeline-item ${item.paymentStatus === 'paid' ? 'done' : ''}">
+          <strong>第 ${attempts.length - index} 次尝试</strong>
+          <div class="muted">${item.createdAt} · ${item.paymentProvider || '-'} · ${item.paymentStatus || 'pending'}</div>
+          <div class="muted">支付单号：${item.paymentNo || '-'} · 收银台：${item.checkoutUrl || '-'}</div>
+          ${item.paymentFailureReason ? `<div class="notice" style="margin-top: 12px; border-color: rgba(239, 68, 68, 0.12); background: rgba(239, 68, 68, 0.06);">失败原因：${item.paymentFailureReason}</div>` : ''}
+        </div>
+      `).join('');
+
+      document.getElementById('detail-fulfillment-btn').onclick = () => {
+        const target = order.backendOrderNo ? `fulfillment.html?backendOrderNo=${encodeURIComponent(order.backendOrderNo)}` : `fulfillment.html?orderId=${encodeURIComponent(order.id)}`;
+        window.location.href = target;
+      };
+
+      document.getElementById('detail-attempts-btn').onclick = () => {
+        const target = order.backendOrderNo ? `payment-attempts.html?backendOrderNo=${encodeURIComponent(order.backendOrderNo)}` : 'payment-attempts.html';
+        window.location.href = target;
+      };
+
+      toast('已恢复订单详情');
+    }
+
+    renderOrderDetail();
+  </script>
+</body>
+</html>

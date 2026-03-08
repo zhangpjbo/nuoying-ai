@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>诺影婚照 · 订单履约</title>
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body>
+  <div class="nav">
+    <div class="container nav-inner">
+      <div class="brand">诺影婚照<small>Fulfillment Center</small></div>
+      <div class="nav-links">
+        <a class="nav-link" data-nav="index" href="index.html">首页</a>
+        <a class="nav-link" data-nav="upload" href="upload.html">试拍</a>
+        <a class="nav-link" data-nav="templates" href="templates.html">模板</a>
+        <a class="nav-link" data-nav="studio" href="studio.html">工作台</a>
+        <a class="nav-link" data-nav="pricing" href="pricing.html">价格</a>
+        <a class="nav-link active" data-nav="account" href="account.html">我的</a>
+      </div>
+    </div>
+  </div>
+
+  <section class="section container">
+    <div class="panel-grid">
+      <div>
+        <div class="card">
+          <div class="eyebrow">订单履约中心</div>
+          <h1 style="margin:16px 0 8px; font-size:42px; letter-spacing:-0.04em;">支付之后，继续验证打印与交付闭环</h1>
+          <p class="body-copy">这页用于承接已支付订单的后续履约：打印审核、排产、质检、发货、签收，以及电子成片的交付状态。你可以直接在这里模拟推进各个节点，验证完整业务流程。</p>
+          <div class="hero-actions">
+            <button class="btn btn-secondary" onclick="window.location.href='account.html'">返回账户页</button>
+            <button class="btn btn-secondary" id="detail-btn">订单详情</button>
+            <button class="btn btn-primary" onclick="window.location.href='admin-console.html'">打开运营管理台</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid" id="fulfillment-kpi" style="margin-top: 18px;"></div>
+
+        <div class="timeline-card" style="margin-top: 18px;">
+          <div class="queue-head">
+            <strong>履约时间线</strong>
+            <div class="tag-row" id="stage-actions"></div>
+          </div>
+          <div id="fulfillment-timeline" class="timeline-list" style="margin-top: 14px;"></div>
+        </div>
+      </div>
+
+      <div class="summary-card sticky">
+        <strong>履约信息</strong>
+        <div id="fulfillment-summary" class="summary-list" style="margin-top: 12px;"></div>
+
+        <div class="notice" style="margin-top: 16px;">这里的地址、物流单号、履约备注会写回本地状态，可被账户页和后台原型复用。</div>
+
+        <div class="card" style="margin-top: 16px; padding: 16px; box-shadow:none;">
+          <strong>收件与物流配置</strong>
+          <div class="form-grid" style="margin-top: 14px;">
+            <label class="field-block">
+              <span class="field-label">收件人</span>
+              <input id="recipient-name" class="input-control" placeholder="请输入收件人" />
+            </label>
+            <label class="field-block">
+              <span class="field-label">联系电话</span>
+              <input id="recipient-phone" class="input-control" placeholder="请输入联系电话" />
+            </label>
+            <label class="field-block">
+              <span class="field-label">区域</span>
+              <input id="recipient-region" class="input-control" placeholder="国家 / 区域" />
+            </label>
+            <label class="field-block">
+              <span class="field-label">城市</span>
+              <input id="recipient-city" class="input-control" placeholder="城市" />
+            </label>
+            <label class="field-block">
+              <span class="field-label">邮编</span>
+              <input id="recipient-postal" class="input-control" placeholder="邮编" />
+            </label>
+            <label class="field-block">
+              <span class="field-label">物流承运商</span>
+              <select id="carrier-name" class="select-control">
+                <option value="">未选择</option>
+                <option value="SF Express">SF Express</option>
+                <option value="DHL">DHL</option>
+                <option value="UPS">UPS</option>
+                <option value="FedEx">FedEx</option>
+              </select>
+            </label>
+            <label class="field-block" style="grid-column: 1 / -1;">
+              <span class="field-label">详细地址</span>
+              <textarea id="recipient-address" class="textarea-control" placeholder="请输入详细地址"></textarea>
+            </label>
+            <label class="field-block" style="grid-column: 1 / -1;">
+              <span class="field-label">物流单号 / 履约备注</span>
+              <textarea id="fulfillment-note" class="textarea-control" placeholder="可填写物流单号、异常原因、打印说明"></textarea>
+            </label>
+          </div>
+          <div class="page-actions" style="margin-top: 16px;">
+            <button class="btn btn-primary" id="save-fulfillment-btn">保存履约信息</button>
+            <button class="btn btn-ghost" id="ship-now-btn">自动生成物流并发货</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="toast" id="toast"></div>
+  <script src="assets/app.js"></script>
+  <script src="assets/experience.js"></script>
+  <script src="assets/experience-extra.js"></script>
+  <script>
+    const {
+      markActiveNav,
+      consumeToast,
+      getState,
+      toast,
+      getFulfillmentByOrder,
+      ensureFulfillmentForOrder,
+      updateFulfillmentRecord,
+      updateFulfillmentStage,
+      getFulfillmentStageMeta,
+      ensureBackendFulfillment,
+      updateBackendFulfillment,
+    } = window.NuoyingSite;
+
+    markActiveNav('account');
+    consumeToast();
+
+    const stageSequences = {
+      print: ['pending_review', 'queued_for_print', 'printing', 'qc_review', 'ready_to_ship', 'shipped', 'delivered'],
+      digital: ['digital_preparing', 'digital_ready', 'delivered'],
+    };
+
+    function statusChip(meta) {
+      return `<span class="status-chip ${meta.tone}">${meta.label}</span>`;
+    }
+
+    function normalizeRecord(order, record) {
+      if (!record) return null;
+      const meta = getFulfillmentStageMeta(record.stage || 'pending_review');
+      return {
+        orderKey: record.order_no || order.backendOrderNo || order.id,
+        orderId: order.id,
+        backendOrderNo: record.order_no || order.backendOrderNo || null,
+        deliveryType: record.delivery_type || record.deliveryType || (order.printOptionId === 'digital-only' ? 'digital' : 'print'),
+        stage: record.stage,
+        stageLabel: record.stage_label || record.stageLabel || meta.label,
+        stageTone: record.stage_tone || record.stageTone || meta.tone,
+        recipientName: record.recipient_name || record.recipientName || 'Demo User',
+        recipientPhone: record.recipient_phone || record.recipientPhone || '',
+        region: record.region || '',
+        city: record.city || '',
+        addressLine1: record.address_line1 || record.addressLine1 || '',
+        postalCode: record.postal_code || record.postalCode || '',
+        carrier: record.carrier || '',
+        trackingNo: record.tracking_no || record.trackingNo || '',
+        note: record.note || '',
+        slaText: record.sla_text || record.slaText || '',
+        paymentStatus: record.payment_status || record.paymentStatus || order.paymentStatus,
+        paymentProvider: record.payment_provider || record.paymentProvider || order.paymentProvider,
+        country: record.country || order.country,
+        currency: record.currency || order.currency,
+        planName: record.plan_name || record.planName || order.planName,
+        templateName: record.template_name || record.templateName || order.templateName,
+        resultName: record.result_name || record.resultName || order.resultName,
+        printOptionId: record.print_option_id || record.printOptionId || order.printOptionId,
+        printOption: record.print_option_name || record.printOptionName || order.printOption,
+        createdAt: record.created_at || record.createdAt || '-',
+        updatedAt: record.updated_at || record.updatedAt || '-',
+        history: (record.history || []).map((item) => ({ stage: item.stage, label: item.label, note: item.note, time: item.time })),
+      };
+    }
+
+    function getCurrentOrder() {
+      const state = getState();
+      const params = new URLSearchParams(window.location.search);
+      const orderId = params.get('orderId');
+      const backendOrderNo = params.get('backendOrderNo');
+      if (orderId) return state.orderHistory.find((item) => item.id === orderId) || null;
+      if (backendOrderNo) return state.orderHistory.find((item) => item.backendOrderNo === backendOrderNo) || null;
+      return state.orderHistory.find((item) => item.paymentStatus === 'paid') || state.orderHistory[0] || null;
+    }
+
+    function renderEmpty() {
+      document.getElementById('fulfillment-kpi').innerHTML = `
+        <div class="metric-card"><span class="metric-label">Current Order</span><div class="metric-value">None</div></div>
+        <div class="metric-card"><span class="metric-label">Fulfillment</span><div class="metric-value">Not Started</div></div>
+        <div class="metric-card"><span class="metric-label">Delivery Type</span><div class="metric-value">-</div></div>
+        <div class="metric-card"><span class="metric-label">Next Action</span><div class="metric-value">Pay First</div></div>
+      `;
+      document.getElementById('fulfillment-summary').innerHTML = '<div class="empty-card"><strong>No paid order</strong><div class="muted">Complete payment first, then come back to review digital or print delivery flow.</div></div>';
+      document.getElementById('fulfillment-timeline').innerHTML = '<div class="timeline-item"><strong>No fulfillment record</strong><div class="muted">There is no paid order yet.</div></div>';
+      document.getElementById('stage-actions').innerHTML = '';
+      document.getElementById('detail-btn').disabled = true;
+      document.getElementById('save-fulfillment-btn').disabled = true;
+      document.getElementById('ship-now-btn').disabled = true;
+    }
+
+    function fillForm(record) {
+      document.getElementById('recipient-name').value = record.recipientName || '';
+      document.getElementById('recipient-phone').value = record.recipientPhone || '';
+      document.getElementById('recipient-region').value = record.region || '';
+      document.getElementById('recipient-city').value = record.city || '';
+      document.getElementById('recipient-postal').value = record.postalCode || '';
+      document.getElementById('carrier-name').value = record.carrier || '';
+      document.getElementById('recipient-address').value = record.addressLine1 || '';
+      document.getElementById('fulfillment-note').value = record.note || '';
+    }
+
+    function renderKpi(order, record) {
+      const nextStep = record.stage === 'issue_hold'
+        ? 'Handle issue'
+        : (record.deliveryType === 'digital' ? 'Prepare HD package' : record.stage === 'shipped' ? 'Wait for delivery' : 'Advance print flow');
+      document.getElementById('fulfillment-kpi').innerHTML = `
+        <div class="metric-card"><span class="metric-label">Current Order</span><div class="metric-value" style="font-size:22px;">${order.backendOrderNo || order.id}</div></div>
+        <div class="metric-card"><span class="metric-label">Fulfillment</span><div class="metric-value">${record.stageLabel}</div></div>
+        <div class="metric-card"><span class="metric-label">Delivery Type</span><div class="metric-value">${record.deliveryType === 'digital' ? 'Digital' : 'Print'}</div></div>
+        <div class="metric-card"><span class="metric-label">Next Action</span><div class="metric-value">${nextStep}</div></div>
+      `;
+    }
+
+    function renderSummary(order, record) {
+      document.getElementById('fulfillment-summary').innerHTML = `
+        <div class="summary-pair"><span>Local Order</span><span>${order.id}</span></div>
+        <div class="summary-pair"><span>Backend Order</span><span>${order.backendOrderNo || '-'}</span></div>
+        <div class="summary-pair"><span>Payment Status</span><span>${order.paymentStatus || '-'}</span></div>
+        <div class="summary-pair"><span>Plan / Template</span><span>${order.planName} / ${order.templateName}</span></div>
+        <div class="summary-pair"><span>Result / Print Option</span><span>${order.resultName} / ${order.printOption}</span></div>
+        <div class="summary-pair"><span>Current Stage</span><span>${statusChip(getFulfillmentStageMeta(record.stage))}</span></div>
+        <div class="summary-pair"><span>SLA</span><span>${record.slaText || '-'}</span></div>
+        <div class="summary-pair"><span>Logistics</span><span>${record.carrier ? `${record.carrier} ? ${record.trackingNo || '-'}` : 'Not shipped'}</span></div>
+        <div class="summary-pair"><span>Updated At</span><span>${record.updatedAt}</span></div>
+      `;
+      fillForm(record);
+    }
+
+    function renderTimeline(record) {
+      const historyStages = new Set((record.history || []).map((item) => item.stage));
+      const sequence = stageSequences[record.deliveryType] || stageSequences.print;
+      const stageItems = sequence.map((stage) => {
+        const meta = getFulfillmentStageMeta(stage);
+        const className = record.stage === stage ? 'status-item active' : historyStages.has(stage) ? 'status-item done' : 'status-item';
+        return `
+          <div class="${className}">
+            <div class="queue-head">
+              <strong>${meta.label}</strong>
+              ${statusChip(meta)}
+            </div>
+            <div class="muted">${meta.desc}</div>
+          </div>
+        `;
+      }).join('');
+
+      const historyItems = (record.history || []).map((item, index) => `
+        <div class="timeline-item ${index === 0 ? 'done' : ''}">
+          <div class="queue-head">
+            <strong>${item.label}</strong>
+            <span class="mini-chip">${item.time}</span>
+          </div>
+          <div class="muted">${item.note || '-'}</div>
+        </div>
+      `).join('');
+
+      document.getElementById('fulfillment-timeline').innerHTML = `${stageItems}${historyItems ? `<div class="notice">Recent fulfillment logs are kept below for print, QA, shipping, and delivery review.</div>${historyItems}` : ''}`;
+    }
+
+    async function applyRemoteUpdate(order, payload) {
+      if (!order.backendOrderNo) return null;
+      try {
+        const remote = await updateBackendFulfillment(order.backendOrderNo, payload);
+        return normalizeRecord(order, remote);
+      } catch {
+        return null;
+      }
+    }
+
+    function renderActions(order, record) {
+      const actions = record.deliveryType === 'digital'
+        ? [['digital_preparing', 'Prepare HD'], ['digital_ready', 'Ready to Download'], ['delivered', 'Mark Delivered'], ['issue_hold', 'Flag Issue']]
+        : [['pending_review', 'Review'], ['queued_for_print', 'Queue Print'], ['printing', 'Start Print'], ['qc_review', 'QA'], ['ready_to_ship', 'Ready to Ship'], ['shipped', 'Ship'], ['delivered', 'Delivered'], ['issue_hold', 'Flag Issue']];
+
+      document.getElementById('stage-actions').innerHTML = actions.map(([stage, label]) => `
+        <button class="btn ${record.stage === stage ? 'btn-primary' : 'btn-ghost'}" data-stage="${stage}">${label}</button>
+      `).join('');
+
+      document.querySelectorAll('[data-stage]').forEach((button) => {
+        button.onclick = async () => {
+          const stage = button.dataset.stage;
+          const note = document.getElementById('fulfillment-note').value.trim();
+          const carrier = document.getElementById('carrier-name').value;
+          const trackingNo = stage === 'shipped' ? (record.trackingNo || `NYSHIP${Date.now().toString().slice(-8)}`) : (record.trackingNo || '');
+          await applyRemoteUpdate(order, { stage, note: note || getFulfillmentStageMeta(stage).desc, timeline_note: note || '', carrier, tracking_no: trackingNo });
+          updateFulfillmentStage(order.id, stage, { note: note || getFulfillmentStageMeta(stage).desc, timelineNote: note || '', carrier, trackingNo });
+          await syncPage();
+          toast(`Updated to ${getFulfillmentStageMeta(stage).label}`);
+        };
+      });
+    }
+
+    function bindEvents(order) {
+      document.getElementById('detail-btn').onclick = () => {
+        const target = order.backendOrderNo ? `order-detail.html?backendOrderNo=${encodeURIComponent(order.backendOrderNo)}` : `order-detail.html?orderId=${encodeURIComponent(order.id)}`;
+        window.location.href = target;
+      };
+
+      document.getElementById('save-fulfillment-btn').onclick = async () => {
+        const payload = {
+          recipient_name: document.getElementById('recipient-name').value.trim(),
+          recipient_phone: document.getElementById('recipient-phone').value.trim(),
+          region: document.getElementById('recipient-region').value.trim(),
+          city: document.getElementById('recipient-city').value.trim(),
+          postal_code: document.getElementById('recipient-postal').value.trim(),
+          carrier: document.getElementById('carrier-name').value,
+          address_line1: document.getElementById('recipient-address').value.trim(),
+          note: document.getElementById('fulfillment-note').value.trim(),
+        };
+        await applyRemoteUpdate(order, payload);
+        updateFulfillmentRecord(order.id, {
+          recipientName: payload.recipient_name,
+          recipientPhone: payload.recipient_phone,
+          region: payload.region,
+          city: payload.city,
+          postalCode: payload.postal_code,
+          carrier: payload.carrier,
+          addressLine1: payload.address_line1,
+          note: payload.note,
+        });
+        await syncPage();
+        toast('Fulfillment details saved');
+      };
+
+      document.getElementById('ship-now-btn').onclick = async () => {
+        const carrier = document.getElementById('carrier-name').value || 'SF Express';
+        const trackingNo = `NYSHIP${Date.now().toString().slice(-8)}`;
+        const note = document.getElementById('fulfillment-note').value.trim() || 'System generated tracking and marked this order as shipped.';
+        await applyRemoteUpdate(order, { stage: 'shipped', carrier, tracking_no: trackingNo, note, timeline_note: note });
+        updateFulfillmentStage(order.id, 'shipped', { carrier, trackingNo, note });
+        await syncPage();
+        toast('Shipment created');
+      };
+    }
+
+    async function syncPage() {
+      const order = getCurrentOrder();
+      if (!order || order.paymentStatus !== 'paid') {
+        renderEmpty();
+        return;
+      }
+      let record = getFulfillmentByOrder(order.id) || ensureFulfillmentForOrder(order.id);
+      if (order.backendOrderNo) {
+        try {
+          const remote = await ensureBackendFulfillment(order.backendOrderNo);
+          record = normalizeRecord(order, remote);
+          updateFulfillmentRecord(order.id, {
+            stage: record.stage,
+            recipientName: record.recipientName,
+            recipientPhone: record.recipientPhone,
+            region: record.region,
+            city: record.city,
+            postalCode: record.postalCode,
+            addressLine1: record.addressLine1,
+            carrier: record.carrier,
+            trackingNo: record.trackingNo,
+            note: record.note,
+          });
+        } catch {}
+      }
+      renderKpi(order, record);
+      renderSummary(order, record);
+      renderTimeline(record);
+      renderActions(order, record);
+      bindEvents(order);
+    }
+
+    syncPage();
+  </script>
+</body>
+</html>

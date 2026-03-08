@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>诺影婚照 · 运营管理台</title>
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body>
+  <div class="nav">
+    <div class="container nav-inner">
+      <div class="brand">诺影婚照<small>Ops Console</small></div>
+      <div class="nav-links">
+        <a class="nav-link" data-nav="index" href="index.html">首页</a>
+        <a class="nav-link" data-nav="upload" href="upload.html">试拍</a>
+        <a class="nav-link" data-nav="templates" href="templates.html">模板</a>
+        <a class="nav-link" data-nav="studio" href="studio.html">工作台</a>
+        <a class="nav-link" data-nav="pricing" href="pricing.html">价格</a>
+        <a class="nav-link active" data-nav="account" href="account.html">我的</a>
+      </div>
+    </div>
+  </div>
+
+  <section class="section container">
+    <div class="card">
+      <div class="eyebrow">运营管理台</div>
+      <div class="queue-head" style="margin-top: 14px; align-items: end;">
+        <div>
+          <h1 style="margin:0 0 8px; font-size:40px; letter-spacing:-0.04em;">支付、履约、异常处理统一看板</h1>
+          <p class="body-copy" style="margin:0; max-width: 860px;">这页是给你验证后台运营逻辑的：查看支付成功率、打印订单队列、异常单、地区与通道分布，并可直接推进履约状态或跳回订单详情。</p>
+        </div>
+        <div class="page-actions">
+          <button class="btn btn-secondary" onclick="window.location.href='account.html'">返回账户</button>
+          <button class="btn btn-secondary" onclick="window.location.href='ai-provider-config.html'">AI Provider 配置</button>
+          <button class="btn btn-primary" onclick="window.location.href='pricing.html'">继续创建订单</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="kpi-grid" id="ops-kpi" style="margin-top: 18px;"></div>
+
+    <div class="panel-grid" style="margin-top: 18px;">
+      <div>
+        <div class="timeline-card">
+          <div class="queue-head">
+            <strong>Order Queue</strong>
+            <div class="tag-row" id="ops-filters"></div>
+          </div>
+          <div class="table-like" style="margin-top: 14px;">
+            <div class="table-row table-head">
+              <div>Order Info</div>
+              <div>Payment / Fulfillment</div>
+              <div>Plan / Template</div>
+              <div>Region / Channel</div>
+              <div>Action</div>
+            </div>
+            <div id="ops-queue"></div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="summary-card sticky">
+          <strong>Ops Summary</strong>
+          <div id="ops-summary" class="summary-list" style="margin-top: 12px;"></div>
+          <div class="notice" style="margin-top: 16px;">Recommended split for production: Order Center, Payment Center, Fulfillment Center, Ticket Center and Reconciliation Center. This page stays as an integrated prototype for now.</div>
+        </div>
+
+        <div class="timeline-card" style="margin-top: 14px;">
+          <div class="queue-head">
+            <strong>AI Gateway Scheduler</strong>
+            <span class="status-chip accent">Key Scheduler</span>
+          </div>
+          <div id="ai-gateway-summary" class="summary-list" style="margin-top: 12px;"></div>
+          <div class="tag-row" style="margin-top: 14px; gap: 10px;">
+            <button class="btn btn-secondary" id="ai-sim-success">Sim Success</button>
+            <button class="btn btn-ghost" id="ai-sim-rate-limit">Sim 429 Retry</button>
+            <button class="btn btn-ghost" id="ai-sim-timeout">Sim Timeout Retry</button>
+            <button class="btn btn-ghost" id="ai-sim-auth-failed">Sim Auth Refund</button>
+          </div>
+          <div id="ai-gateway-last-run" class="notice" style="margin-top: 16px;">No simulation has been run yet. Trigger one scenario to inspect the scheduler.</div>
+          <div style="margin-top: 16px;">
+            <strong>Recent Attempts</strong>
+            <div id="ai-gateway-attempts" class="status-list" style="margin-top: 12px;"></div>
+          </div>
+          <div style="margin-top: 16px;">
+            <strong>Compensation Result</strong>
+            <div id="ai-gateway-compensation" style="margin-top: 12px;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel-grid" style="margin-top: 18px;">
+      <div class="timeline-card">
+        <div class="queue-head">
+          <strong>Issue Tickets</strong>
+          <span class="status-chip warning">Ops Ticket</span>
+        </div>
+        <div id="issue-list" class="timeline-list" style="margin-top: 14px;"></div>
+      </div>
+
+      <div class="timeline-card">
+        <div class="queue-head">
+          <strong>Refund Requests</strong>
+          <span class="status-chip accent">Refund Queue</span>
+        </div>
+        <div id="refund-list" class="timeline-list" style="margin-top: 14px;"></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="toast" id="toast"></div>
+  <script src="assets/app.js"></script>
+  <script src="assets/experience.js"></script>
+  <script src="assets/experience-extra.js"></script>
+  <script>
+    const {
+      markActiveNav,
+      consumeToast,
+      getState,
+      patchState,
+      toast,
+      ensureFulfillmentForOrder,
+      updateFulfillmentStage,
+      getFulfillmentStageMeta,
+      getOpsOverview,
+      getAIGatewayOverview,
+      simulateAIGateway,
+      updateBackendFulfillment,
+      updateOpsIssue,
+      createRefundRequest,
+    } = window.NuoyingSite;
+
+    markActiveNav('account');
+    consumeToast();
+    if (!getState().accessToken) {
+      patchState({ demoRole: 'admin' });
+    }
+
+    const filters = [
+      { id: 'all', label: 'All Orders' },
+      { id: 'pending', label: 'Pending' },
+      { id: 'printing', label: 'Printing' },
+      { id: 'shipping', label: 'Shipping' },
+      { id: 'issue', label: 'Issues' },
+      { id: 'done', label: 'Done' },
+    ];
+
+    let activeFilter = 'all';
+    let lastAIGatewaySimulation = null;
+
+    function normalizeRecord(state, record) {
+      const order = state.orderHistory.find((item) => item.backendOrderNo === record.order_no) || {};
+      return {
+        orderKey: record.order_no,
+        orderId: order.id || record.order_no,
+        backendOrderNo: record.order_no,
+        deliveryType: record.delivery_type,
+        stage: record.stage,
+        stageLabel: record.stage_label || getFulfillmentStageMeta(record.stage).label,
+        stageTone: record.stage_tone || getFulfillmentStageMeta(record.stage).tone,
+        trackingNo: record.tracking_no || '',
+        paymentStatus: record.payment_status || order.paymentStatus || '-',
+        paymentProvider: record.payment_provider || order.paymentProvider || '-',
+        country: record.country || order.country || '-',
+        currency: record.currency || order.currency || '-',
+        planName: record.plan_name || order.planName || '-',
+        templateName: record.template_name || order.templateName || '-',
+        resultName: record.result_name || order.resultName || '-',
+        updatedAt: record.updated_at || '-',
+      };
+    }
+
+    async function getOpsData() {
+      const state = getState();
+      state.orderHistory.filter((item) => item.paymentStatus === 'paid').forEach((item) => ensureFulfillmentForOrder(item.id));
+      try {
+        const overview = await getOpsOverview();
+        const aiGateway = await getAIGatewayOverview().catch(() => null);
+        return {
+          state,
+          fulfillments: (overview.queue || []).map((item) => normalizeRecord(state, item)),
+          metrics: overview.metrics || null,
+          providers: overview.providers || [],
+          countries: overview.countries || [],
+          issues: overview.issues || [],
+          refunds: overview.refunds || [],
+          aiGateway,
+        };
+      } catch {
+        const nextState = getState();
+        return {
+          state: nextState,
+          fulfillments: (nextState.fulfillmentOrders || []).map((item) => ({ ...item, backendOrderNo: item.backendOrderNo || item.orderKey })),
+          metrics: null,
+          providers: [],
+          countries: [],
+          issues: [],
+          refunds: [],
+          aiGateway: null,
+        };
+      }
+    }
+
+    function buildQueueRows(fulfillments) {
+      if (activeFilter === 'all') return fulfillments;
+      if (activeFilter === 'issue') return fulfillments.filter((item) => item.stage === 'issue_hold');
+      if (activeFilter === 'pending') return fulfillments.filter((item) => ['pending_review', 'queued_for_print', 'digital_preparing'].includes(item.stage));
+      if (activeFilter === 'printing') return fulfillments.filter((item) => ['printing', 'qc_review'].includes(item.stage));
+      if (activeFilter === 'shipping') return fulfillments.filter((item) => ['ready_to_ship', 'shipped'].includes(item.stage));
+      if (activeFilter === 'done') return fulfillments.filter((item) => ['delivered', 'digital_ready'].includes(item.stage));
+      return fulfillments;
+    }
+
+    function nextStage(record) {
+      if (record.deliveryType === 'digital') {
+        if (record.stage === 'digital_preparing') return 'digital_ready';
+        if (record.stage === 'digital_ready') return 'delivered';
+        return 'digital_ready';
+      }
+      const sequence = ['pending_review', 'queued_for_print', 'printing', 'qc_review', 'ready_to_ship', 'shipped', 'delivered'];
+      const currentIndex = sequence.indexOf(record.stage);
+      return sequence[Math.min(currentIndex + 1, sequence.length - 1)] || 'queued_for_print';
+    }
+
+    function renderFilters() {
+      document.getElementById('ops-filters').innerHTML = filters.map((item) => `
+        <button class="filter-chip ${activeFilter === item.id ? 'active' : ''}" data-filter="${item.id}">${item.label}</button>
+      `).join('');
+      document.querySelectorAll('[data-filter]').forEach((button) => {
+        button.onclick = () => {
+          activeFilter = button.dataset.filter;
+          renderConsole();
+        };
+      });
+    }
+
+    function renderKpi(data) {
+      const metrics = data.metrics;
+      if (metrics) {
+        document.getElementById('ops-kpi').innerHTML = `
+          <div class="metric-card"><span class="metric-label">Paid Orders</span><div class="metric-value">${metrics.paid_orders}</div></div>
+          <div class="metric-card"><span class="metric-label">Payment Attempts</span><div class="metric-value">${metrics.payment_attempts}</div></div>
+          <div class="metric-card"><span class="metric-label">Open Issues</span><div class="metric-value">${metrics.open_issues}</div></div>
+          <div class="metric-card"><span class="metric-label">Refund Requests</span><div class="metric-value">${metrics.refund_requests}</div></div>
+        `;
+        return;
+      }
+      document.getElementById('ops-kpi').innerHTML = `
+        <div class="metric-card"><span class="metric-label">Paid Orders</span><div class="metric-value">${data.state.orderHistory.filter((item) => item.paymentStatus === 'paid').length}</div></div>
+        <div class="metric-card"><span class="metric-label">Payment Attempts</span><div class="metric-value">${data.state.orderHistory.length}</div></div>
+        <div class="metric-card"><span class="metric-label">Open Issues</span><div class="metric-value">${data.issues.length}</div></div>
+        <div class="metric-card"><span class="metric-label">Refund Requests</span><div class="metric-value">${data.refunds.length}</div></div>
+      `;
+    }
+
+    function renderSummary(data) {
+      const printOrders = data.fulfillments.filter((item) => item.deliveryType === 'print').length;
+      const shippingOrders = data.fulfillments.filter((item) => ['ready_to_ship', 'shipped'].includes(item.stage)).length;
+      const topCountry = data.countries[0]?.name || data.fulfillments[0]?.country || '-';
+      const topProvider = data.providers[0]?.name || data.state.orderHistory[0]?.paymentProvider || '-';
+      document.getElementById('ops-summary').innerHTML = `
+        <div class="summary-pair"><span>Print Orders</span><span>${printOrders}</span></div>
+        <div class="summary-pair"><span>Shipping Queue</span><span>${shippingOrders}</span></div>
+        <div class="summary-pair"><span>Top Country</span><span>${topCountry}</span></div>
+        <div class="summary-pair"><span>Top Provider</span><span>${topProvider}</span></div>
+        <div class="summary-pair"><span>Suggested Action</span><span>${data.issues.length ? 'Resolve issue tickets first' : shippingOrders ? 'Ship pending orders first' : 'Keep improving conversion'}</span></div>
+      `;
+    }
+
+    function getAttemptTone(item) {
+      if (!item) return 'slate';
+      if (item.status === 'succeeded') return 'success';
+      if (item.compensated) return 'warning';
+      if (item.retryable) return 'accent';
+      return 'danger';
+    }
+
+    function renderAIGateway(data) {
+      const gateway = data.aiGateway;
+      const summaryEl = document.getElementById('ai-gateway-summary');
+      const lastRunEl = document.getElementById('ai-gateway-last-run');
+      const attemptsEl = document.getElementById('ai-gateway-attempts');
+      const compensationEl = document.getElementById('ai-gateway-compensation');
+      if (!summaryEl || !lastRunEl || !attemptsEl || !compensationEl) {
+        return;
+      }
+
+      summaryEl.innerHTML = gateway ? `
+        <div class="summary-pair"><span>Provider</span><span>${gateway.scheduler?.provider || '-'}</span></div>
+        <div class="summary-pair"><span>Total Keys</span><span>${gateway.scheduler?.total_keys || 0}</span></div>
+        <div class="summary-pair"><span>Ready / Cooling</span><span>${gateway.scheduler?.ready_keys || 0} / ${gateway.scheduler?.cooling_keys || 0}</span></div>
+        <div class="summary-pair"><span>Running Jobs</span><span>${gateway.scheduler?.running_jobs || 0}</span></div>
+        <div class="summary-pair"><span>Inflight</span><span>${gateway.scheduler?.total_inflight || 0}</span></div>
+        <div class="summary-pair"><span>Refunded Points</span><span>${gateway.scheduler?.refunded_points || 0}</span></div>
+        <div class="summary-pair"><span>Compensations</span><span>${gateway.scheduler?.compensation_count || 0}</span></div>
+        <div class="summary-pair"><span>Recent Attempt</span><span>${gateway.attempts?.[0]?.key_alias || gateway.keys?.[0]?.alias || '-'}</span></div>
+      ` : '<div class="empty-card"><strong>AI gateway unavailable</strong><div class="muted">Please open the admin role or start the backend prototype first.</div></div>';
+
+      if (lastAIGatewaySimulation) {
+        lastRunEl.innerHTML = `Scenario ${lastAIGatewaySimulation.scenario} / Final ${lastAIGatewaySimulation.final_status} / Key ${lastAIGatewaySimulation.attempt_keys?.join(' -> ') || '-'} / ${lastAIGatewaySimulation.message || '-'}`;
+      } else {
+        lastRunEl.innerHTML = 'No simulation has been run yet. Trigger one scenario to inspect the scheduler.';
+      }
+
+      const recentAttempts = lastAIGatewaySimulation?.attempts?.length ? lastAIGatewaySimulation.attempts : (gateway?.attempts || []).slice(0, 3);
+      attemptsEl.innerHTML = recentAttempts.length ? recentAttempts.map((item) => `
+        <div class="timeline-item ${item.status === 'succeeded' ? 'done' : ''}">
+          <div class="queue-head">
+            <strong>Attempt #${item.attempt_no}</strong>
+            <span class="status-chip ${getAttemptTone(item)}">${item.status || '-'}</span>
+          </div>
+          <div class="muted">${item.provider || '-'} / ${item.model_name || '-'} / Key ${item.key_alias || '-'}</div>
+          <div class="muted">Error Code: ${item.error_code || 'none'} ? Retryable: ${item.retryable ? 'yes' : 'no'} ? Compensated: ${item.compensated ? 'yes' : 'no'}</div>
+          <div style="margin-top:8px;">${item.error_message || 'Execution succeeded and assets are ready.'}</div>
+        </div>
+      `).join('') : '<div class="empty-card"><strong>No attempts yet</strong><div class="muted">Run one simulation to inspect key scheduling, retries and failure classification.</div></div>';
+
+      const latestCompensation = lastAIGatewaySimulation?.compensation || gateway?.compensations?.[0];
+      compensationEl.innerHTML = latestCompensation ? `
+        <div class="timeline-item ${latestCompensation.refund_points > 0 ? 'done' : ''}">
+          <div class="queue-head">
+            <strong>${latestCompensation.job_no || '-'}</strong>
+            <span class="status-chip ${latestCompensation.refund_points > 0 ? 'success' : 'slate'}">${latestCompensation.refund_points || 0} points</span>
+          </div>
+          <div class="muted">User ${latestCompensation.user_id || 0} ? ${latestCompensation.created_at || '-'}</div>
+          <div style="margin-top:8px;">${latestCompensation.reason || 'No compensation recorded.'}</div>
+        </div>
+      ` : '<div class="empty-card"><strong>No compensation</strong><div class="muted">Compensation appears here when auth failure, content filtering or bad requests trigger credit refunds.</div></div>';
+    }
+
+    function renderQueue(data) {
+
+      const rows = buildQueueRows(data.fulfillments);
+      if (!rows.length) {
+        document.getElementById('ops-queue').innerHTML = '<div class="empty-card" style="margin-top: 14px;"><strong>No order in this filter</strong><div class="muted">Create a new paid order or switch filters.</div></div>';
+        return;
+      }
+      document.getElementById('ops-queue').innerHTML = rows.map((record) => {
+        const stageMeta = getFulfillmentStageMeta(record.stage);
+        const next = nextStage(record);
+        return `
+          <div class="table-row">
+            <div>
+              <strong>${record.backendOrderNo || record.orderId}</strong>
+              <div class="muted">${record.orderId} ? ${record.updatedAt}</div>
+              <div class="code-inline">${record.trackingNo || 'No tracking yet'}</div>
+            </div>
+            <div>
+              ${record.paymentStatus || '-'}<br />
+              <span class="status-chip ${stageMeta.tone}" style="margin-top:8px;">${stageMeta.label}</span>
+            </div>
+            <div>
+              ${record.planName || '-'}<br />
+              <span class="muted">${record.templateName || '-'} / ${record.resultName || '-'}</span>
+            </div>
+            <div>
+              ${record.country || '-'} / ${record.currency || '-'}<br />
+              <span class="muted">${record.paymentProvider || '-'}</span>
+            </div>
+            <div class="page-actions">
+              <button class="btn btn-secondary" data-order-no="${record.backendOrderNo}" data-order-id="${record.orderId}" data-advance="${next}">Advance</button>
+              <button class="btn btn-ghost" data-order-no="${record.backendOrderNo}" data-order-id="${record.orderId}" data-hold="issue_hold">Issue</button>
+              <button class="btn btn-ghost" data-refund-order="${record.backendOrderNo}">Refund</button>
+              <button class="btn btn-ghost" onclick="window.location.href='fulfillment.html?backendOrderNo=${encodeURIComponent(record.backendOrderNo || '')}'">View</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      document.querySelectorAll('[data-advance]').forEach((button) => {
+        button.onclick = async () => {
+          const orderNo = button.dataset.orderNo;
+          const next = button.dataset.advance;
+          if (orderNo) {
+            try { await updateBackendFulfillment(orderNo, { stage: next, note: `Backend moved to ${getFulfillmentStageMeta(next).label}` }); } catch {}
+          }
+          updateFulfillmentStage(button.dataset.orderId, next, { note: `Backend moved to ${getFulfillmentStageMeta(next).label}` });
+          toast(`Moved to ${getFulfillmentStageMeta(next).label}`);
+          renderConsole();
+        };
+      });
+
+      document.querySelectorAll('[data-hold]').forEach((button) => {
+        button.onclick = async () => {
+          const orderNo = button.dataset.orderNo;
+          if (orderNo) {
+            try { await updateBackendFulfillment(orderNo, { stage: 'issue_hold', note: 'Backend marked this order as an issue.' }); } catch {}
+          }
+          updateFulfillmentStage(button.dataset.orderId, 'issue_hold', { note: 'Backend marked this order as an issue.' });
+          toast('Marked as issue');
+          renderConsole();
+        };
+      });
+
+      document.querySelectorAll('[data-refund-order]').forEach((button) => {
+        button.onclick = async () => {
+          const orderNo = button.dataset.refundOrder;
+          if (!orderNo) {
+            toast('Refund requires a backend order');
+            return;
+          }
+          try {
+            await createRefundRequest({ order_no: orderNo, reason: 'Ops requested manual refund review.' });
+            toast('Refund request created');
+            renderConsole();
+          } catch {
+            toast('Refund request failed');
+          }
+        };
+      });
+    }
+
+    function renderIssues(data) {
+      if (!data.issues.length) {
+        document.getElementById('issue-list').innerHTML = '<div class="empty-card"><strong>No issue tickets</strong><div class="muted">Issue tickets will appear automatically when an order is moved to issue hold.</div></div>';
+        return;
+      }
+      document.getElementById('issue-list').innerHTML = data.issues.map((item) => `
+        <div class="timeline-item">
+          <div class="queue-head">
+            <strong>${item.ticket_no}</strong>
+            <span class="status-chip ${item.status === 'resolved' ? 'success' : item.status === 'investigating' ? 'accent' : 'warning'}">${item.status}</span>
+          </div>
+          <div class="muted">Order ${item.order_no} ? ${item.priority} ? ${item.updated_at || item.updatedAt || '-'}</div>
+          <div style="margin-top:8px;">${item.summary || '-'}</div>
+          <div class="muted" style="margin-top:8px;">Latest note: ${item.notes?.[0]?.body || '-'}</div>
+          <label class="field-block" style="margin-top:12px;">
+            <span class="field-label">Agent Note</span>
+            <textarea class="textarea-control" data-ticket-note="${item.ticket_no}" placeholder="Add a note for customer service or ops"></textarea>
+          </label>
+          <div class="page-actions" style="margin-top:12px;">
+            <button class="btn btn-ghost" data-investigate-ticket="${item.ticket_no}">Investigate</button>
+            <button class="btn btn-ghost" data-save-ticket="${item.ticket_no}">Save Note</button>
+            ${item.status !== 'resolved' ? `<button class="btn btn-secondary" data-resolve-ticket="${item.ticket_no}">Resolve</button>` : ''}
+          </div>
+        </div>
+      `).join('');
+
+      document.querySelectorAll('[data-investigate-ticket]').forEach((button) => {
+        button.onclick = async () => {
+          const textarea = document.querySelector(`[data-ticket-note="${button.dataset.investigateTicket}"]`);
+          try {
+            await updateOpsIssue(button.dataset.investigateTicket, { status: 'investigating', note: textarea?.value?.trim() || 'Agent started investigating.' });
+            toast('Ticket moved to investigating');
+            renderConsole();
+          } catch {
+            toast('Investigate failed');
+          }
+        };
+      });
+
+      document.querySelectorAll('[data-save-ticket]').forEach((button) => {
+        button.onclick = async () => {
+          const textarea = document.querySelector(`[data-ticket-note="${button.dataset.saveTicket}"]`);
+          try {
+            await updateOpsIssue(button.dataset.saveTicket, { note: textarea?.value?.trim() || 'Agent added a follow-up note.' });
+            toast('Note saved');
+            renderConsole();
+          } catch {
+            toast('Save note failed');
+          }
+        };
+      });
+
+      document.querySelectorAll('[data-resolve-ticket]').forEach((button) => {
+        button.onclick = async () => {
+          const textarea = document.querySelector(`[data-ticket-note="${button.dataset.resolveTicket}"]`);
+          try {
+            await updateOpsIssue(button.dataset.resolveTicket, { status: 'resolved', note: textarea?.value?.trim() || 'Agent resolved this issue.' });
+            toast('Ticket resolved');
+            renderConsole();
+          } catch {
+            toast('Resolve failed');
+          }
+        };
+      });
+    }
+
+    function renderRefunds(data) {
+      if (!data.refunds.length) {
+        document.getElementById('refund-list').innerHTML = '<div class="empty-card"><strong>No refund requests</strong><div class="muted">Create one from the order queue when you need manual refund review.</div></div>';
+        return;
+      }
+      document.getElementById('refund-list').innerHTML = data.refunds.map((item) => `
+        <div class="timeline-item ${item.status === 'requested' ? '' : 'done'}">
+          <div class="queue-head">
+            <strong>${item.refund_no}</strong>
+            <span class="status-chip ${item.status === 'requested' ? 'warning' : 'success'}">${item.status}</span>
+          </div>
+          <div class="muted">Order ${item.order_no} ? Payment ${item.payment_no || '-'}</div>
+          <div class="muted">${item.amount_minor} ${item.currency} ? ${item.reason || '-'}</div>
+        </div>
+      `).join('');
+    }
+
+    async function runAIGatewaySimulation(scenario, options = {}) {
+      try {
+        const result = await simulateAIGateway({
+          provider: options.provider || 'gemini',
+          queue_tier: options.queueTier || 'paid',
+          model_alias: options.modelAlias || 'preview',
+          scenario,
+          use_points: options.usePoints ?? true,
+          auto_retry: options.autoRetry ?? true,
+        });
+        lastAIGatewaySimulation = result;
+        toast(`AI simulation: ${result.final_status}`);
+        await renderConsole();
+      } catch (error) {
+        toast(error.message || 'AI simulation failed');
+      }
+    }
+
+    async function renderConsole() {
+      renderFilters();
+      const data = await getOpsData();
+      renderKpi(data);
+      renderSummary(data);
+      renderAIGateway(data);
+      renderQueue(data);
+      renderIssues(data);
+      renderRefunds(data);
+
+      const successBtn = document.getElementById('ai-sim-success');
+      const rateLimitBtn = document.getElementById('ai-sim-rate-limit');
+      const timeoutBtn = document.getElementById('ai-sim-timeout');
+      const authFailedBtn = document.getElementById('ai-sim-auth-failed');
+      if (successBtn) successBtn.onclick = () => runAIGatewaySimulation('success', { usePoints: false, autoRetry: false });
+      if (rateLimitBtn) rateLimitBtn.onclick = () => runAIGatewaySimulation('rate_limited', { usePoints: false, autoRetry: true });
+      if (timeoutBtn) timeoutBtn.onclick = () => runAIGatewaySimulation('timeout', { usePoints: false, autoRetry: true });
+      if (authFailedBtn) authFailedBtn.onclick = () => runAIGatewaySimulation('auth_failed', { usePoints: true, autoRetry: false });
+    }
+
+    renderConsole();
+  </script>
+</body>
+</html>

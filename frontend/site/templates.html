@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>诺影婚照 · 模板选择</title>
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body>
+  <div class="nav">
+    <div class="container nav-inner">
+      <div class="brand"><span data-i18n="诺影婚照">诺影婚照</span><small data-i18n="Template Gallery">Template Gallery</small></div>
+      <div class="nav-links">
+        <a class="nav-link" data-nav="index" href="index.html" data-i18n="首页">首页</a>
+        <a class="nav-link" data-nav="upload" href="upload.html" data-i18n="试拍">试拍</a>
+        <a class="nav-link active" data-nav="templates" href="templates.html" data-i18n="模板">模板</a>
+        <a class="nav-link" data-nav="studio" href="studio.html" data-i18n="工作台">工作台</a>
+        <a class="nav-link" data-nav="pricing" href="pricing.html" data-i18n="价格">价格</a>
+        <a class="nav-link" data-nav="account" href="account.html" data-i18n="我的">我的</a>
+      </div>
+    </div>
+  </div>
+
+  <section class="section container">
+    <div class="stepper">
+      <div class="step-pill" data-i18n="1. 上传照片">1. 上传照片</div>
+      <div class="step-pill active" data-i18n="2. 选择模板">2. 选择模板</div>
+      <div class="step-pill" data-i18n="3. 生成预览">3. 生成预览</div>
+      <div class="step-pill" data-i18n="4. 购买与打印">4. 购买与打印</div>
+    </div>
+
+    <div class="section-head">
+      <div>
+        <h2 data-i18n="选择婚照模板">选择婚照模板</h2>
+        <p>这一页现在会优先读取后端 `GET /api/v1/templates`。如果接口不可用，会自动回退到前端内置模板，方便你先看流程。</p>
+      </div>
+    </div>
+
+    <div class="split-layout">
+      <div>
+        <div class="filter-row" id="template-filters"></div>
+        <div class="notice" id="template-data-source">正在读取模板数据...</div>
+        <div class="grid-3" id="template-grid" style="margin-top: 14px;"></div>
+        <div class="page-actions">
+          <button class="btn btn-secondary" onclick="window.location.href='upload.html'" data-i18n="返回上传页">返回上传页</button>
+          <button class="btn btn-primary" id="to-studio-btn" disabled data-i18n="开始生成预览">开始生成预览</button>
+        </div>
+      </div>
+
+      <div class="summary-card sticky">
+        <strong data-i18n="模板选择摘要">模板选择摘要</strong>
+        <div id="template-summary" class="summary-list" style="margin-top: 12px;"></div>
+        <div class="notice" style="margin-top: 16px;" data-i18n="建议你后续接真实模板接口时，也保留“场景、适配人群、预计出图时间”这 3 个字段，用户更容易判断值不值得点进去。">建议你后续接真实模板接口时，也保留“场景、适配人群、预计出图时间”这 3 个字段，用户更容易判断值不值得点进去。</div>
+      </div>
+    </div>
+  </section>
+
+  <div class="toast" id="toast"></div>
+  <script src="assets/app.js"></script>
+  <script src="assets/experience.js"></script>
+  <script src="assets/experience-extra.js"></script>
+  <script>
+    const { markActiveNav, consumeToast, catalogs, getState, patchState, getTemplateById, fetchTemplates, toast, go, t } = window.NuoyingSite;
+    markActiveNav('templates');
+    consumeToast();
+
+    const filters = [
+      { id: 'all', label: '全部模板' },
+      { id: 'hot', label: '热门推荐' },
+      { id: 'outdoor', label: '户外氛围' },
+      { id: 'print', label: '打印友好' },
+      { id: 'vip', label: '会员专享' },
+    ];
+
+    let activeFilter = 'all';
+
+    function renderFilters() {
+      document.getElementById('template-filters').innerHTML = filters.map((item) => `
+        <button class="filter-chip ${activeFilter === item.id ? 'active' : ''}" data-filter="${item.id}">${t(item.label)}</button>
+      `).join('');
+      document.querySelectorAll('[data-filter]').forEach((button) => {
+        button.onclick = () => {
+          activeFilter = button.dataset.filter;
+          renderTemplateGrid();
+          renderFilters();
+        };
+      });
+    }
+
+    function renderTemplateGrid() {
+      const state = getState();
+      const ready = state.groomUploaded && state.brideUploaded && state.authorizationChecked;
+      const templateList = activeFilter === 'all'
+        ? catalogs.templates
+        : catalogs.templates.filter((item) => item.category === activeFilter);
+
+      if (!templateList.length) {
+        document.getElementById('template-grid').innerHTML = `
+          <div class="empty-card">
+            <strong>${t('当前筛选下没有模板')}</strong>
+            <div class="muted">${t('你可以切换筛选，或者后续把模板管理接入后台。')}</div>
+          </div>
+        `;
+        document.getElementById('to-studio-btn').disabled = true;
+        return;
+      }
+
+      document.getElementById('template-grid').innerHTML = templateList.map((item) => `
+        <button class="template-card ${state.selectedTemplate === item.id ? 'selected' : ''}" data-id="${item.id}" ${ready ? '' : 'disabled'}>
+          <div class="media-box"><strong>${item.name}</strong><span class="badge">${item.tag}</span></div>
+          <strong style="margin-top: 12px; display: block;">${item.name}</strong>
+          <div class="muted">${item.desc}</div>
+          <div class="summary-pair"><span>${t('适配')}</span><span>${item.fit}</span></div>
+          <div class="summary-pair"><span>${t('场景')}</span><span>${item.scene}</span></div>
+          <div class="summary-pair"><span>${t('预估')}</span><span>${item.eta}</span></div>
+        </button>
+      `).join('');
+
+      document.querySelectorAll('[data-id]').forEach((button) => {
+        button.onclick = () => {
+          const selected = catalogs.templates.find((item) => item.id === button.dataset.id);
+          patchState({
+            selectedTemplate: selected.id,
+            selectedTemplateId: selected.templateId,
+            generated: false,
+            selectedResult: null,
+            selectedPlan: null,
+            purchased: false,
+            currentJobId: null,
+            currentJobNo: null,
+            currentJobStatus: null,
+            currentJobProgress: 0,
+            currentStage: null,
+          });
+          renderTemplateGrid();
+          renderTemplateSummary();
+          toast(t('已选择模板，可进入生成工作台'));
+        };
+      });
+
+      document.getElementById('to-studio-btn').disabled = !ready || !state.selectedTemplate;
+    }
+
+    function renderTemplateSummary() {
+      const state = getState();
+      const ready = state.groomUploaded && state.brideUploaded && state.authorizationChecked;
+      const selected = getTemplateById(state.selectedTemplate);
+      document.getElementById('template-summary').innerHTML = selected ? `
+        <div class="summary-pair"><span>${t('当前模板')}</span><span>${selected.name}</span></div>
+        <div class="summary-pair"><span>${t('模板 ID')}</span><span>${selected.templateId}</span></div>
+        <div class="summary-pair"><span>${t('风格标签')}</span><span>${selected.tag}</span></div>
+        <div class="summary-pair"><span>${t('适配理由')}</span><span>${selected.fit}</span></div>
+        <div class="summary-pair"><span>${t('预计出图')}</span><span>${selected.eta}</span></div>
+        <div class="summary-pair"><span>${t('当前状态')}</span><span>${ready ? t('可进入生成') : t('请先回上传页')}</span></div>
+      ` : `
+        <div class="summary-pair"><span>${t('上传状态')}</span><span>${ready ? t('已完成') : t('未完成')}</span></div>
+        <div class="summary-pair"><span>${t('当前模板')}</span><span>${t('未选择')}</span></div>
+        <div class="summary-pair"><span>${t('建议')}</span><span>${t('先从韩式简约开始')}</span></div>
+      `;
+    }
+
+    async function boot() {
+      renderFilters();
+      document.getElementById('template-data-source').textContent = t('正在从后端读取模板...');
+      const before = catalogs.templates.length;
+      await fetchTemplates();
+      document.getElementById('template-data-source').textContent = catalogs.templates.length !== before
+        ? t('模板数据来源：后端 API')
+        : t('模板数据来源：前端回退数据');
+      renderTemplateGrid();
+      renderTemplateSummary();
+    }
+
+    document.getElementById('to-studio-btn').onclick = () => go('studio.html');
+
+    boot();
+  </script>
+</body>
+</html>

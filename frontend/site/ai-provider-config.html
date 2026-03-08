@@ -1,0 +1,110 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>诺影婚照 · AI Provider 配置</title>
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body>
+  <div class="nav">
+    <div class="container nav-inner">
+      <div class="brand"><span data-i18n="诺影婚照">诺影婚照</span><small data-i18n="AI Provider Config">AI Provider Config</small></div>
+      <div class="nav-links">
+        <a class="nav-link" data-nav="index" href="index.html" data-i18n="首页">首页</a>
+        <a class="nav-link" data-nav="upload" href="upload.html" data-i18n="试拍">试拍</a>
+        <a class="nav-link" data-nav="templates" href="templates.html" data-i18n="模板">模板</a>
+        <a class="nav-link" data-nav="studio" href="studio.html" data-i18n="工作台">工作台</a>
+        <a class="nav-link" data-nav="pricing" href="pricing.html" data-i18n="价格">价格</a>
+        <a class="nav-link active" data-nav="account" href="account.html" data-i18n="我的">我的</a>
+      </div>
+    </div>
+  </div>
+
+  <section class="section container">
+    <div class="card">
+      <div class="eyebrow" data-i18n="AI Runtime Config">AI Runtime Config</div>
+      <div class="queue-head" style="margin-top:14px;align-items:end;">
+        <div>
+          <h1 style="margin:0 0 8px;font-size:40px;letter-spacing:-0.04em;" data-i18n="动态配置 OpenAI Compatible Provider">动态配置 OpenAI Compatible Provider</h1>
+          <p class="body-copy" style="margin:0;max-width:920px;" data-i18n="这里可以动态接入 Gemini、Grok 或任何兼容 OpenAI 请求格式的平台，只需填写 Base URL、API Key、模型映射和试用 / 付费 key 策略即可，让 AI Gateway 按统一方式调度。">这里可以动态接入 Gemini、Grok 或任何兼容 OpenAI 请求格式的平台，只需填写 Base URL、API Key、模型映射和试用 / 付费 key 策略即可，让 AI Gateway 按统一方式调度。</p>
+        </div>
+        <div class="page-actions">
+          <button class="btn btn-secondary" onclick="window.location.href='admin-console.html'" data-i18n="返回管理台">返回管理台</button>
+          <span class="status-chip slate" id="config-dirty-chip" data-i18n="已同步">已同步</span>
+          <button class="btn btn-primary" id="save-config-btn" data-i18n="保存配置">保存配置</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel-grid provider-config-layout" style="margin-top:18px;align-items:start;">
+      <div>
+        <div class="timeline-card">
+          <div class="queue-head">
+            <strong data-i18n="全局设置">全局设置</strong>
+            <span class="mini-chip" data-i18n="支持 OpenAI 兼容协议">支持 OpenAI 兼容协议</span>
+          </div>
+          <div class="form-grid" style="margin-top:14px;">
+            <label class="field-block">
+              <span class="field-label" data-i18n="默认 Provider ID">默认 Provider ID</span>
+              <input id="default-provider" class="input-control" type="text" placeholder="openai-main" data-i18n-placeholder="例如 openai-main" />
+            </label>
+            <label class="field-block">
+              <span class="field-label" data-i18n="冷却秒数">冷却秒数</span>
+              <input id="cooldown-seconds" class="input-control" type="number" min="1" step="1" placeholder="30" />
+            </label>
+            <label class="field-block">
+              <span class="field-label" data-i18n="探测上限">探测上限</span>
+              <input id="probe-limit" class="input-control" type="number" min="1" step="1" placeholder="1" />
+            </label>
+            <label class="field-block">
+              <span class="field-label" data-i18n="运行时启用">运行时启用</span>
+              <select id="runtime-enabled" class="select-control">
+                <option value="true" data-i18n="启用">启用</option>
+                <option value="false" data-i18n="停用">停用</option>
+              </select>
+            </label>
+          </div>
+          <div class="notice" style="margin-top:14px;" data-i18n="建议统一使用 OpenAI Compatible 协议接入不同模型平台，这样前端和网关的测试、调度、回退逻辑都能复用。">建议统一使用 OpenAI Compatible 协议接入不同模型平台，这样前端和网关的测试、调度、回退逻辑都能复用。</div>
+        </div>
+
+        <div class="timeline-card" style="margin-top:16px;">
+          <div class="queue-head">
+            <strong data-i18n="Provider 列表">Provider 列表</strong>
+            <div class="page-actions" style="margin-top:0;">
+              <button class="btn btn-secondary" id="add-provider-btn" data-i18n="新增 Provider">新增 Provider</button>
+            </div>
+          </div>
+          <div class="notice provider-toolbar" style="margin-top:14px;">
+            <div class="provider-toolbar-row">
+              <span data-i18n="快速操作">快速操作</span>
+              <div class="page-actions" style="margin-top:0;">
+                <button class="btn btn-ghost" id="expand-all-providers-btn" data-i18n="展开全部">展开全部</button>
+                <button class="btn btn-ghost" id="collapse-all-providers-btn" data-i18n="收起全部">收起全部</button>
+              </div>
+            </div>
+          </div>
+          <div id="provider-list" class="timeline-list" style="margin-top:14px;"></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="summary-card sticky ai-config-sidebar">
+          <strong data-i18n="当前配置摘要">当前配置摘要</strong>
+          <div id="config-snapshot" class="summary-list" style="margin-top:12px;"></div>
+          <div class="notice" style="margin-top:16px;" data-i18n="测试 Provider 时会先把你当前表单里的改动同步到内存，再调用后端测试接口，因此不需要先保存才能联调。">测试 Provider 时会先把你当前表单里的改动同步到内存，再调用后端测试接口，因此不需要先保存才能联调。</div>
+          <div id="config-status" class="notice" style="margin-top:16px;" data-i18n="正在加载 AI Provider 配置...">正在加载 AI Provider 配置...</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="toast" id="toast"></div>
+  <script src="assets/app.js"></script>
+  <script src="assets/experience.js"></script>
+  <script src="assets/experience-extra.js"></script>
+  <script src="assets/ai-provider-config-i18n.js"></script>
+  <script src="assets/ai-provider-config.js"></script>
+</body>
+</html>
+

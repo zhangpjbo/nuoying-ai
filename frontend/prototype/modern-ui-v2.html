@@ -1,0 +1,601 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>诺影婚照 · Modern UI V2</title>
+  <style>
+    :root {
+      --primary: #111827;
+      --primary-soft: #1f2937;
+      --accent: #7c3aed;
+      --accent-hover: #6d28d9;
+      --background: #fcfcfd;
+      --surface: #ffffff;
+      --surface-muted: #f8fafc;
+      --border: #e5e7eb;
+      --text: #111827;
+      --text-body: #475569;
+      --text-muted: #64748b;
+      --success: #10b981;
+      --radius-sm: 12px;
+      --radius-md: 18px;
+      --radius-lg: 24px;
+      --shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
+      --shadow-strong: 0 22px 60px rgba(15, 23, 42, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: Inter, "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at top left, rgba(124,58,237,0.08), transparent 18%),
+        radial-gradient(circle at top right, rgba(124,58,237,0.05), transparent 16%),
+        var(--background);
+    }
+
+    h1, h2, h3, h4, .brand { font-family: Poppins, Inter, sans-serif; }
+    a { color: inherit; text-decoration: none; }
+
+    .container {
+      width: min(1240px, calc(100% - 32px));
+      margin: 0 auto;
+    }
+
+    .nav {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      backdrop-filter: blur(12px);
+      background: rgba(252, 252, 253, 0.9);
+      border-bottom: 1px solid rgba(229,231,235,0.8);
+    }
+
+    .nav-inner {
+      height: 76px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .brand small {
+      display: block;
+      font-family: Inter, sans-serif;
+      font-weight: 500;
+      font-size: 11px;
+      color: var(--text-muted);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-top: 2px;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 22px;
+      color: var(--text-body);
+      font-size: 14px;
+    }
+
+    .btn {
+      height: 46px;
+      padding: 0 18px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform .18s ease, box-shadow .18s ease, background .18s ease;
+    }
+
+    .btn:hover { transform: translateY(-1px); }
+    .btn-primary {
+      color: #fff;
+      background: linear-gradient(135deg, var(--accent), #8b5cf6);
+      box-shadow: 0 12px 30px rgba(124,58,237,0.18);
+    }
+
+    .btn-primary:hover { background: linear-gradient(135deg, var(--accent-hover), #7c3aed); }
+    .btn-secondary {
+      background: var(--surface);
+      border-color: var(--border);
+      color: var(--text);
+      box-shadow: var(--shadow);
+    }
+
+    .hero {
+      padding: 72px 0 48px;
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.04fr .96fr;
+      gap: 28px;
+      align-items: center;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      height: 34px;
+      padding: 0 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(124,58,237,0.16);
+      background: rgba(124,58,237,0.06);
+      color: var(--accent);
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 18px;
+    }
+
+    .hero h1 {
+      margin: 0;
+      font-size: clamp(40px, 7vw, 58px);
+      line-height: 1.02;
+      letter-spacing: -0.04em;
+      max-width: 720px;
+    }
+
+    .hero p {
+      margin: 18px 0 0;
+      font-size: 17px;
+      line-height: 1.75;
+      color: var(--text-body);
+      max-width: 620px;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 28px;
+    }
+
+    .hero-proof {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+      margin-top: 28px;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+
+    .hero-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 28px;
+      box-shadow: var(--shadow-strong);
+      padding: 18px;
+    }
+
+    .mock-window {
+      border: 1px solid var(--border);
+      background: linear-gradient(180deg, #ffffff, #fbfbfe);
+      border-radius: 22px;
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+
+    .window-top {
+      height: 48px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 16px;
+      border-bottom: 1px solid var(--border);
+      background: #fafafb;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #d1d5db;
+    }
+
+    .window-body {
+      padding: 18px;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .stat-card, .feature-card, .pricing-card, .panel, .list-card {
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+
+    .stat-card {
+      padding: 16px;
+    }
+
+    .stat-card .label { color: var(--text-muted); font-size: 12px; margin-bottom: 6px; }
+    .stat-card .value { font-size: 24px; font-weight: 700; }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 14px;
+    }
+
+    .gallery {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+
+    .art {
+      min-height: 170px;
+      border-radius: 16px;
+      background:
+        radial-gradient(circle at top left, rgba(124,58,237,0.12), transparent 34%),
+        linear-gradient(180deg, #f7f8fc, #eef2ff);
+      border: 1px solid #e5e7eb;
+      padding: 12px;
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      color: var(--primary);
+      font-size: 13px;
+    }
+
+    .section {
+      padding: 28px 0 68px;
+    }
+
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: end;
+      gap: 16px;
+      margin-bottom: 22px;
+    }
+
+    .section-header h2 {
+      margin: 0 0 8px;
+      font-size: 32px;
+      letter-spacing: -0.03em;
+    }
+
+    .section-header p {
+      margin: 0;
+      color: var(--text-body);
+      max-width: 680px;
+      line-height: 1.7;
+    }
+
+    .proof-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-top: 22px;
+    }
+
+    .proof-item {
+      padding: 18px;
+      border-radius: 16px;
+      background: rgba(255,255,255,0.78);
+      border: 1px solid var(--border);
+      color: var(--text-body);
+      font-size: 14px;
+    }
+
+    .features {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+
+    .feature-card {
+      padding: 20px;
+      min-height: 220px;
+    }
+
+    .feature-card h3 { margin: 14px 0 8px; font-size: 18px; }
+    .feature-card p { margin: 0; color: var(--text-body); line-height: 1.7; }
+
+    .icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 14px;
+      background: rgba(124,58,237,0.08);
+      color: var(--accent);
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+    }
+
+    .showcase {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 16px;
+    }
+
+    .side-tabs {
+      display: grid;
+      gap: 10px;
+    }
+
+    .side-tab {
+      padding: 16px 18px;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background: var(--surface);
+      color: var(--text-body);
+      cursor: pointer;
+    }
+
+    .side-tab.active {
+      border-color: rgba(124,58,237,0.26);
+      background: rgba(124,58,237,0.05);
+      color: var(--text);
+      box-shadow: var(--shadow);
+    }
+
+    .pricing {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+
+    .pricing-card {
+      padding: 24px;
+      min-height: 320px;
+    }
+
+    .pricing-card.featured {
+      border-color: rgba(124,58,237,0.26);
+      box-shadow: 0 18px 50px rgba(124,58,237,0.12);
+    }
+
+    .price {
+      font-family: Poppins, Inter, sans-serif;
+      font-size: 42px;
+      font-weight: 700;
+      margin: 6px 0 12px;
+      letter-spacing: -0.03em;
+    }
+
+    ul.clean {
+      margin: 0;
+      padding-left: 20px;
+      color: var(--text-body);
+      line-height: 1.8;
+    }
+
+    .footer-note {
+      margin-top: 18px;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+
+    .design-summary {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+
+    .panel { padding: 20px; }
+    .panel h4 { margin: 0 0 10px; font-size: 17px; }
+    .panel p { margin: 0; color: var(--text-body); line-height: 1.75; }
+
+    @media (max-width: 1100px) {
+      .hero-grid, .showcase, .workspace, .features, .pricing, .design-summary, .proof-strip {
+        grid-template-columns: 1fr;
+      }
+      .stats { grid-template-columns: 1fr 1fr 1fr; }
+    }
+
+    @media (max-width: 760px) {
+      .nav-inner { height: auto; padding: 16px 0; align-items: start; flex-direction: column; }
+      .nav-links { flex-wrap: wrap; gap: 12px; }
+      .hero { padding-top: 42px; }
+      .section { padding: 18px 0 46px; }
+      .stats, .gallery { grid-template-columns: 1fr; }
+      .hero-actions { width: 100%; }
+      .hero-actions .btn { width: 100%; }
+      .section-header { flex-direction: column; align-items: start; }
+    }
+  </style>
+</head>
+<body>
+  <div class="nav">
+    <div class="container nav-inner">
+      <div class="brand">诺影婚照<small>Nuoying AI Wedding Studio</small></div>
+      <div class="nav-links">
+        <a href="#landing">首页</a>
+        <a href="#features">能力</a>
+        <a href="#preview">产品预览</a>
+        <a href="#pricing">价格</a>
+        <a href="#summary">设计结论</a>
+        <button class="btn btn-primary">免费试拍</button>
+      </div>
+    </div>
+  </div>
+
+  <section class="hero container" id="landing">
+    <div class="hero-grid">
+      <div>
+        <div class="eyebrow">Modern UI Guard · Premium Landing</div>
+        <h1>把 AI 婚照做成一个真正高级、可信、愿意下单的产品。</h1>
+        <p>这版重新设计按现代产品默认值来做：浅色高端界面、明确 CTA、极简上传路径、干净的价格页，以及更像 SaaS 产品而不是普通影楼页面的体验结构。</p>
+        <div class="hero-actions">
+          <button class="btn btn-primary">立即免费试拍</button>
+          <button class="btn btn-secondary">查看婚照模板</button>
+        </div>
+        <div class="hero-proof">
+          <span>上传夫妻照片 → 生成预览 → 选图精修 → 下载打印</span>
+          <span>高价值动作始终清晰</span>
+        </div>
+      </div>
+      <div class="hero-card">
+        <div class="mock-window">
+          <div class="window-top"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+          <div class="window-body">
+            <div class="stats">
+              <div class="stat-card"><div class="label">生成成功率</div><div class="value">94%</div></div>
+              <div class="stat-card"><div class="label">平均出图</div><div class="value">3min</div></div>
+              <div class="stat-card"><div class="label">推荐模板</div><div class="value">18</div></div>
+            </div>
+            <div class="workspace">
+              <div class="gallery">
+                <div class="art"><strong>韩式简约</strong><span>推荐</span></div>
+                <div class="art"><strong>森系草坪</strong><span>高转化</span></div>
+                <div class="art"><strong>中式禧服</strong><span>高级</span></div>
+                <div class="art"><strong>教堂誓言</strong><span>可打印</span></div>
+              </div>
+              <div class="list-card" style="padding:18px;">
+                <strong style="display:block; font-size:16px; margin-bottom:10px;">当前推荐操作</strong>
+                <p style="margin:0 0 14px; color:var(--text-body); line-height:1.7;">先做免费试拍，再引导用户选中 1 张继续精修。首页和工作台都只突出一个主要动作，减少选择困难。</p>
+                <button class="btn btn-primary" style="width:100%; margin-bottom:10px;">继续高清精修</button>
+                <button class="btn btn-secondary" style="width:100%;">换场景重试</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="proof-strip">
+      <div class="proof-item"><strong>先试后买</strong><br /><span class="footer-note">把付费压力放到结果预览之后</span></div>
+      <div class="proof-item"><strong>像本人优先</strong><br /><span class="footer-note">强调双人一致性和自然感</span></div>
+      <div class="proof-item"><strong>工作台强引导</strong><br /><span class="footer-note">提高从预览到高清精修的转化</span></div>
+      <div class="proof-item"><strong>价格层级清晰</strong><br /><span class="footer-note">主力套餐一眼可见</span></div>
+    </div>
+  </section>
+
+  <section class="section container" id="features">
+    <div class="section-header">
+      <div>
+        <h2>这版 UI 的核心不是更花，而是更像一个成熟产品。</h2>
+        <p>我把视觉风格从“浪漫展示页”往“现代高级 SaaS 产品”方向收了一步，目的是提升信任感和专业度，让用户更像是在使用一个值得付费的线上服务。</p>
+      </div>
+    </div>
+    <div class="features">
+      <div class="feature-card"><div class="icon">01</div><h3>首屏 CTA 清晰</h3><p>首页只突出一个核心动作：免费试拍。避免一开始把模板、价格、会员、打印都堆在首屏上。</p></div>
+      <div class="feature-card"><div class="icon">02</div><h3>上传路径极简</h3><p>上传页不做复杂装饰，强调照片质量提示、上传建议和下一步动作，减少流失。</p></div>
+      <div class="feature-card"><div class="icon">03</div><h3>结果页负责转化</h3><p>工作台是最关键的购买页面，默认推荐最好的一张并引导继续精修，而不是让用户自己犹豫。</p></div>
+    </div>
+  </section>
+
+  <section class="section container" id="preview">
+    <div class="section-header">
+      <div>
+        <h2>产品预览结构</h2>
+        <p>这里不是单独展示 6 张独立页面，而是用更产品化的方式把 landing、上传、模板、工作台和账户页统一到一套视觉系统里。</p>
+      </div>
+    </div>
+    <div class="showcase">
+      <div class="side-tabs">
+        <div class="side-tab active">首页 / Landing</div>
+        <div class="side-tab">上传页 / Upload</div>
+        <div class="side-tab">模板页 / Template Gallery</div>
+        <div class="side-tab">工作台 / Studio Workspace</div>
+        <div class="side-tab">个人中心 / Account</div>
+      </div>
+      <div class="mock-window">
+        <div class="window-top"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+        <div class="window-body">
+          <div class="workspace">
+            <div class="panel">
+              <h4>上传页设计重点</h4>
+              <p>双栏上传区域、即时照片建议、清晰的步骤进度。所有控件统一 12px 按钮圆角、18px 卡片圆角、轻边框和低阴影。</p>
+            </div>
+            <div class="panel">
+              <h4>工作台设计重点</h4>
+              <p>结果图区和操作区明确分开，主按钮只有“继续高清精修”，次按钮才是“重跑”或“换风格”。</p>
+            </div>
+          </div>
+          <div class="gallery" style="margin-top:14px; grid-template-columns: repeat(3, 1fr);">
+            <div class="art"><strong>上传模块</strong><span>简洁表单感</span></div>
+            <div class="art"><strong>模板筛选</strong><span>精选推荐</span></div>
+            <div class="art"><strong>结果推荐</strong><span>转化优先</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section container" id="pricing">
+    <div class="section-header">
+      <div>
+        <h2>价格页面也必须像产品页，不像促销海报。</h2>
+        <p>主张“少套餐、强对比、强推荐”。首期只突出 3 档，并把标准包放到视觉中心。</p>
+      </div>
+    </div>
+    <div class="pricing">
+      <div class="pricing-card">
+        <div class="eyebrow">首单入口</div>
+        <h3 style="margin:0; font-size:22px;">体验包</h3>
+        <div class="price">¥19.9</div>
+        <ul class="clean">
+          <li>1 个场景</li>
+          <li>4 张预览图</li>
+          <li>1 张高清图</li>
+        </ul>
+        <div class="footer-note">用于降低首单门槛</div>
+      </div>
+      <div class="pricing-card featured">
+        <div class="eyebrow">主力成交</div>
+        <h3 style="margin:0; font-size:22px;">标准包</h3>
+        <div class="price">¥59.9</div>
+        <ul class="clean">
+          <li>3 个场景</li>
+          <li>12 张预览图</li>
+          <li>3 张高清图</li>
+          <li>1 张打印版</li>
+        </ul>
+        <div class="hero-actions" style="margin-top:18px;"><button class="btn btn-primary" style="width:100%;">默认推荐购买</button></div>
+      </div>
+      <div class="pricing-card">
+        <div class="eyebrow">高客单</div>
+        <h3 style="margin:0; font-size:22px;">进阶包</h3>
+        <div class="price">¥129</div>
+        <ul class="clean">
+          <li>6 个场景</li>
+          <li>24 张预览图</li>
+          <li>6 张高清图</li>
+          <li>多张打印版</li>
+        </ul>
+        <div class="footer-note">适合高意愿用户</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section container" id="summary">
+    <div class="section-header">
+      <div>
+        <h2>新版设计系统摘要</h2>
+        <p>这版完全按 `modern-ui-guard` 的默认规则来做：轻背景、高级感、边框优先、低噪音阴影、一套统一的组件尺度，不再使用上一版偏情绪化的深色婚礼视觉。</p>
+      </div>
+    </div>
+    <div class="design-summary">
+      <div class="panel"><h4>颜色</h4><p>主色 `#111827`，强调色 `#7C3AED`，背景 `#FCFCFD`，卡片白底，尽量减少无关颜色。</p></div>
+      <div class="panel"><h4>排版</h4><p>标题 `Poppins` 风格，正文 `Inter` 风格；层级清楚，短标题、大留白、行宽可读。</p></div>
+      <div class="panel"><h4>组件</h4><p>按钮 12px 圆角、卡片 18px、弹层 24px；所有控件边框、阴影、间距保持统一。</p></div>
+    </div>
+    <div class="footer-note" style="margin-top:18px;">如果你认可这个方向，我下一步最适合做的是把这版直接转成真实的前端页面骨架，而不是继续停留在文档层。</div>
+  </section>
+</body>
+</html>
