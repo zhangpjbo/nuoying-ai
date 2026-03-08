@@ -33,17 +33,21 @@ type AuthConfig struct {
 }
 
 type AIConfig struct {
-	Enabled               bool
-	Provider              string
-	PreviewModel          string
-	HDModel               string
-	ModelMapPath          string
-	RuntimeConfigPath     string
-	TrialKeys             []string
-	PaidKeys              []string
-	SoftConcurrencyPerKey int
-	CooldownSeconds       int64
-	ProbeLimit            int
+	Enabled                 bool
+	Provider                string
+	PreviewModel            string
+	HDModel                 string
+	ModelMapPath            string
+	RuntimeConfigPath       string
+	TrialKeys               []string
+	PaidKeys                []string
+	SoftConcurrencyPerKey   int
+	CooldownSeconds         int64
+	ProbeLimit              int
+	DispatchMode            string
+	WorkerPollIntervalMS    int
+	WorkerHeartbeatSec      int64
+	WorkerRecoverTimeoutSec int64
 }
 
 type DatabaseConfig struct {
@@ -86,17 +90,21 @@ func Load() Config {
 			AccessTokenTTLSeconds: getEnvInt64("AUTH_ACCESS_TOKEN_TTL_SECONDS", 7200),
 		},
 		AI: AIConfig{
-			Enabled:               getEnvBool("AI_GATEWAY_ENABLED", "true"),
-			Provider:              getEnv("AI_PROVIDER", "gemini"),
-			PreviewModel:          getEnv("AI_PREVIEW_MODEL", "gemini-2.5-flash-image"),
-			HDModel:               getEnv("AI_HD_MODEL", "gemini-3-pro-image-preview"),
-			ModelMapPath:          getEnv("AI_MODEL_MAP_PATH", "backend/config/ai-models.example.json"),
-			RuntimeConfigPath:     getEnv("AI_RUNTIME_CONFIG_PATH", "config/ai-runtime.json"),
-			TrialKeys:             getEnvList("AI_TRIAL_KEYS", []string{"gemini-trial-a", "gemini-trial-b"}),
-			PaidKeys:              getEnvList("AI_PAID_KEYS", []string{"gemini-paid-a", "gemini-paid-b"}),
-			SoftConcurrencyPerKey: getEnvInt("AI_KEY_SOFT_CONCURRENCY", 2),
-			CooldownSeconds:       getEnvInt64("AI_KEY_COOLDOWN_SECONDS", 30),
-			ProbeLimit:            getEnvInt("AI_KEY_PROBE_LIMIT", 1),
+			Enabled:                 getEnvBool("AI_GATEWAY_ENABLED", "true"),
+			Provider:                getEnv("AI_PROVIDER", "gemini"),
+			PreviewModel:            getEnv("AI_PREVIEW_MODEL", "gemini-2.5-flash-image"),
+			HDModel:                 getEnv("AI_HD_MODEL", "gemini-3-pro-image-preview"),
+			ModelMapPath:            getEnv("AI_MODEL_MAP_PATH", "backend/config/ai-models.example.json"),
+			RuntimeConfigPath:       getEnv("AI_RUNTIME_CONFIG_PATH", "config/ai-runtime.json"),
+			TrialKeys:               getEnvList("AI_TRIAL_KEYS", []string{"gemini-trial-a", "gemini-trial-b"}),
+			PaidKeys:                getEnvList("AI_PAID_KEYS", []string{"gemini-paid-a", "gemini-paid-b"}),
+			SoftConcurrencyPerKey:   getEnvInt("AI_KEY_SOFT_CONCURRENCY", 2),
+			CooldownSeconds:         getEnvInt64("AI_KEY_COOLDOWN_SECONDS", 30),
+			ProbeLimit:              getEnvInt("AI_KEY_PROBE_LIMIT", 1),
+			DispatchMode:            getEnv("JOB_EXECUTION_MODE", "inline"),
+			WorkerPollIntervalMS:    getEnvInt("WORKER_POLL_INTERVAL_MS", 1500),
+			WorkerHeartbeatSec:      getEnvInt64("WORKER_HEARTBEAT_INTERVAL_SECONDS", 20),
+			WorkerRecoverTimeoutSec: getEnvInt64("WORKER_RECOVER_TIMEOUT_SECONDS", 900),
 		},
 		Database: DatabaseConfig{
 			Host:     getEnv("DB_HOST", "127.0.0.1"),

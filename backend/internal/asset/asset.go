@@ -7,6 +7,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"nuoying-ai/backend/internal/persistence"
 )
 
 type UploadTokenRequest struct {
@@ -28,6 +30,7 @@ type UploadTokenResult struct {
 type RegisterAssetRequest struct {
 	FileKey   string `json:"file_key"`
 	FileName  string `json:"file_name"`
+	FileURL   string `json:"file_url,omitempty"`
 	AssetType string `json:"asset_type"`
 	Width     int    `json:"width"`
 	Height    int    `json:"height"`
@@ -39,6 +42,7 @@ type Asset struct {
 	UserID    int64     `json:"user_id"`
 	FileKey   string    `json:"file_key"`
 	FileName  string    `json:"file_name"`
+	FileURL   string    `json:"file_url,omitempty"`
 	AssetType string    `json:"asset_type"`
 	Width     int       `json:"width"`
 	Height    int       `json:"height"`
@@ -99,44 +103,84 @@ func RegisterAsset(req RegisterAssetRequest) (Asset, error) {
 }
 
 func RegisterAssetForUser(userID int64, req RegisterAssetRequest) (Asset, error) {
-	if strings.TrimSpace(req.FileKey) == "" {
-		return Asset{}, fmt.Errorf("file_key is required")
+	items, err := RegisterAssetsForUser(userID, []RegisterAssetRequest{req})
+	if err != nil {
+		return Asset{}, err
 	}
-	if strings.TrimSpace(req.FileName) == "" {
-		return Asset{}, fmt.Errorf("file_name is required")
+	if len(items) == 0 {
+		return Asset{}, fmt.Errorf("asset registration failed")
 	}
-	if strings.TrimSpace(req.AssetType) == "" {
-		return Asset{}, fmt.Errorf("asset_type is required")
+	return items[0], nil
+}
+
+func RegisterAssetsForUser(userID int64, requests []RegisterAssetRequest) ([]Asset, error) {
+	if len(requests) == 0 {
+		return []Asset{}, nil
+	}
+	for _, req := range requests {
+		if strings.TrimSpace(req.FileKey) == "" {
+			return nil, fmt.Errorf("file_key is required")
+		}
+		if strings.TrimSpace(req.FileName) == "" {
+			return nil, fmt.Errorf("file_name is required")
+		}
+		if strings.TrimSpace(req.AssetType) == "" {
+			return nil, fmt.Errorf("asset_type is required")
+		}
 	}
 	if userID <= 0 {
 		userID = 1
 	}
+	if persistence.Enabled() {
+		return registerAssetsForUserInDB(userID, requests)
+	}
 
 	assetMu.Lock()
 	defer assetMu.Unlock()
-
-	item := Asset{
-		ID:        assetAutoID,
-		UserID:    userID,
-		FileKey:   req.FileKey,
-		FileName:  req.FileName,
-		AssetType: req.AssetType,
-		Width:     req.Width,
-		Height:    req.Height,
-		FileSize:  req.FileSize,
-		Status:    "available",
-		CreatedAt: time.Now(),
+	items := make([]Asset, 0, len(requests))
+	now := time.Now()
+	for _, req := range requests {
+		item := Asset{
+			ID:        assetAutoID,
+			UserID:    userID,
+			FileKey:   strings.TrimSpace(req.FileKey),
+			FileName:  strings.TrimSpace(req.FileName),
+			FileURL:   normalizeFileURL(req.FileURL, req.FileKey),
+			AssetType: strings.TrimSpace(req.AssetType),
+			Width:     req.Width,
+			Height:    req.Height,
+			FileSize:  req.FileSize,
+			Status:    "available",
+			CreatedAt: now,
+		}
+		assets[item.ID] = item
+		assetAutoID++
+		items = append(items, item)
 	}
-	assets[item.ID] = item
-	assetAutoID++
-	return item, nil
+	return items, nil
 }
 
 func List(assetType string) []Asset {
 	return ListByUser(0, assetType)
 }
 
+func Get(id int64) (Asset, bool) {
+	if id <= 0 {
+		return Asset{}, false
+	}
+	if persistence.Enabled() {
+		return getFromDB(id)
+	}
+	assetMu.Lock()
+	defer assetMu.Unlock()
+	item, ok := assets[id]
+	return item, ok
+}
+
 func ListByUser(userID int64, assetType string) []Asset {
+	if persistence.Enabled() {
+		return listByUserFromDB(userID, assetType)
+	}
 	assetMu.Lock()
 	defer assetMu.Unlock()
 
@@ -162,6 +206,9 @@ func OwnsAssets(userID int64, assetIDs []int64) bool {
 	if userID <= 0 || len(assetIDs) == 0 {
 		return false
 	}
+	if persistence.Enabled() {
+		return ownsAssetsInDB(userID, assetIDs)
+	}
 
 	assetMu.Lock()
 	defer assetMu.Unlock()
@@ -183,4 +230,11 @@ func sanitizeFileName(fileName string) string {
 		return "asset"
 	}
 	return fileName
+}
+
+func normalizeFileURL(fileURL, fileKey string) string {
+	if value := strings.TrimSpace(fileURL); value != "" {
+		return value
+	}
+	return strings.TrimSpace(fileKey)
 }

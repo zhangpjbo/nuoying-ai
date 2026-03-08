@@ -48,3 +48,13 @@ func TestProvider(req ProviderTestRequest) (ProviderTestResult, error) {
 	providers := bootstrap.GetProviders()
 	return providers.AIGateway.TestProvider(req)
 }
+
+func DispatchMode() string {
+	providers := bootstrap.GetProviders()
+	return providers.AIGateway.DispatchMode()
+}
+
+func ExecuteDispatchedJob(item jobpkg.Item, workerID string) {
+	providers := bootstrap.GetProviders()
+	providers.AIGateway.ExecuteDispatchedJob(item, workerID)
+}

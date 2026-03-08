@@ -3,72 +3,73 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>诺影婚照 · 生成工作台</title>
+  <title>Nuoying · Studio</title>
   <link rel="stylesheet" href="assets/styles.css" />
 </head>
 <body>
   <div class="nav">
     <div class="container nav-inner">
-      <div class="brand">诺影婚照<small>Studio Workspace</small></div>
+      <div class="brand">Nuoying<small>Studio Workspace</small></div>
       <div class="nav-links">
-        <a class="nav-link" data-nav="index" href="index.html">首页</a>
-        <a class="nav-link" data-nav="upload" href="upload.html">试拍</a>
-        <a class="nav-link" data-nav="templates" href="templates.html">模板</a>
-        <a class="nav-link active" data-nav="studio" href="studio.html">工作台</a>
-        <a class="nav-link" data-nav="pricing" href="pricing.html">价格</a>
-        <a class="nav-link" data-nav="account" href="account.html">我的</a>
+        <a class="nav-link" data-nav="index" href="index.html">Home</a>
+        <a class="nav-link" data-nav="upload" href="upload.html">Upload</a>
+        <a class="nav-link" data-nav="templates" href="templates.html">Templates</a>
+        <a class="nav-link active" data-nav="studio" href="studio.html">Studio</a>
+        <a class="nav-link" data-nav="pricing" href="pricing.html">Pricing</a>
+        <a class="nav-link" data-nav="account" href="account.html">Account</a>
       </div>
     </div>
   </div>
 
   <section class="section container">
     <div class="stepper">
-      <div class="step-pill">1. 上传照片</div>
-      <div class="step-pill">2. 选择模板</div>
-      <div class="step-pill active">3. 生成预览</div>
-      <div class="step-pill">4. 购买与打印</div>
+      <div class="step-pill">1. Upload photos</div>
+      <div class="step-pill">2. Choose template</div>
+      <div class="step-pill active">3. Generate preview</div>
+      <div class="step-pill">4. Purchase and delivery</div>
     </div>
 
     <div class="section-head">
       <div>
-        <h2>生成工作台</h2>
-        <p>这里会调用后端真实任务接口：点击生成后先创建任务，再持续轮询任务状态，并在完成后展示可选预览结果。</p>
+        <h2>Studio</h2>
+        <p>Create a preview job first, then optionally start an HD refinement job from the chosen result asset.</p>
       </div>
     </div>
 
     <div class="dashboard-grid">
       <div>
         <div class="progress-card">
-          <strong id="progress-title">准备生成婚照预览...</strong>
+          <strong id="progress-title">Prepare preview generation...</strong>
           <div class="progress-bar"><span id="progress-bar"></span></div>
-          <div class="muted" id="progress-text">点击按钮后，页面会调用后端创建任务并轮询状态。</div>
+          <div class="muted" id="progress-text">The page creates a backend job and keeps polling job state.</div>
           <div class="status-list" style="margin-top: 14px;">
-            <div class="status-item" id="status-1">素材准备完成</div>
-            <div class="status-item" id="status-2">人物一致性分析</div>
-            <div class="status-item" id="status-3">场景与服饰合成</div>
-            <div class="status-item" id="status-4">婚照预览已完成</div>
+            <div class="status-item" id="status-1">Assets ready</div>
+            <div class="status-item" id="status-2">Identity alignment</div>
+            <div class="status-item" id="status-3">Scene composition</div>
+            <div class="status-item" id="status-4">Done</div>
           </div>
         </div>
 
         <div class="info-card" style="margin-top: 14px;">
-          <strong>精修偏好</strong>
+          <strong>Refinement preference</strong>
           <div class="option-grid" id="refine-grid" style="margin-top: 12px;"></div>
         </div>
 
         <div class="page-actions">
-          <button class="btn btn-secondary" onclick="window.location.href='templates.html'">返回模板页</button>
-          <button class="btn btn-primary" id="run-btn">开始生成</button>
+          <button class="btn btn-secondary" onclick="window.location.href='templates.html'">Back to templates</button>
+          <button class="btn btn-primary" id="run-btn">Create preview</button>
         </div>
 
         <div id="result-section" style="margin-top: 18px;"></div>
       </div>
 
       <div class="summary-card sticky">
-        <strong>当前工作台摘要</strong>
+        <strong>Studio summary</strong>
         <div id="studio-summary" class="summary-list" style="margin-top: 12px;"></div>
         <div class="page-actions">
-          <button class="btn btn-secondary" id="rerun-btn">重新生成</button>
-          <button class="btn btn-primary" id="to-pricing-btn" disabled>继续购买高清</button>
+          <button class="btn btn-secondary" id="rerun-btn">Reset</button>
+          <button class="btn btn-secondary" id="run-hd-btn" disabled>Start HD refine</button>
+          <button class="btn btn-primary" id="to-pricing-btn" disabled>Go to pricing</button>
         </div>
       </div>
     </div>
@@ -91,18 +92,22 @@
       toast,
       go,
       formatLocalTime,
-      t,
-      tf,
     } = window.NuoyingSite;
 
     markActiveNav('studio');
     consumeToast();
 
     const refineOptions = [
-      { id: 'natural', name: '像本人优先', desc: '面部更自然，不过度磨皮，适合首单转化。' },
-      { id: 'premium', name: '高级感优先', desc: '强调礼服层次、光影和封面感。' },
-      { id: 'print', name: '打印构图优先', desc: '构图更稳，适合相册排版与摆台打印。' },
+      { id: 'natural', name: 'Natural first', desc: 'Keep faces natural and safe for first conversion.' },
+      { id: 'premium', name: 'Premium look', desc: 'Emphasize dress layers, light and cover feeling.' },
+      { id: 'print', name: 'Print layout', desc: 'More stable framing for album and print delivery.' },
     ];
+
+    const jobTypeLabels = {
+      preview: 'Preview',
+      hd: 'HD refine',
+      refine: 'HD refine',
+    };
 
     let jobTimer = null;
 
@@ -122,8 +127,8 @@
 
     function resetProgressView() {
       document.getElementById('progress-bar').style.width = '0%';
-      document.getElementById('progress-title').textContent = '准备生成婚照预览...';
-      document.getElementById('progress-text').textContent = '点击按钮后，页面会调用后端创建任务并轮询状态。';
+      document.getElementById('progress-title').textContent = 'Prepare preview generation...';
+      document.getElementById('progress-text').textContent = 'The page creates a backend job and keeps polling job state.';
       ['1', '2', '3', '4'].forEach((item) => {
         document.getElementById(`status-${item}`).className = 'status-item';
       });
@@ -138,8 +143,11 @@
         completed: 4,
       };
       const current = stageMap[job.stage] || 1;
-      document.getElementById('progress-title').textContent = job.stage === 'completed' ? '预览生成完成' : '婚照预览生成中';
-      document.getElementById('progress-text').textContent = job.stage_text || '任务处理中';
+      const isPreview = (job.job_type || getState().currentJobType || 'preview') === 'preview';
+      document.getElementById('progress-title').textContent = job.stage === 'completed'
+        ? (isPreview ? 'Preview done' : 'HD refine done')
+        : (isPreview ? 'Preview generating' : 'HD refine running');
+      document.getElementById('progress-text').textContent = job.stage_text || (isPreview ? 'Preview job is running' : 'HD job is running');
       document.getElementById('progress-bar').style.width = `${job.progress || 0}%`;
       for (let i = 1; i <= 4; i += 1) {
         const item = document.getElementById(`status-${i}`);
@@ -154,8 +162,8 @@
       const state = getState();
       document.getElementById('refine-grid').innerHTML = refineOptions.map((item) => `
         <button class="option-card ${state.refinementLevel === item.id ? 'selected' : ''}" data-refine="${item.id}">
-          <strong>${t(item.name)}</strong>
-          <div class="muted">${t(item.desc)}</div>
+          <strong>${item.name}</strong>
+          <div class="muted">${item.desc}</div>
         </button>
       `).join('');
       document.querySelectorAll('[data-refine]').forEach((button) => {
@@ -163,7 +171,7 @@
           patchState({ refinementLevel: button.dataset.refine });
           renderRefineGrid();
           renderStudioSummary();
-          toast('已更新精修偏好');
+          toast('Refinement preference updated');
         };
       });
     }
@@ -171,34 +179,39 @@
     function renderResults() {
       const state = getState();
       const wrapper = document.getElementById('result-section');
+      const runHDButton = document.getElementById('run-hd-btn');
+      const toPricingButton = document.getElementById('to-pricing-btn');
+
       if (!state.selectedTemplate) {
         wrapper.innerHTML = `
           <div class="empty-card">
-            <strong>${t('你还没有选择模板')}</strong>
-            <div class="muted">${t('建议先去模板页选择一个主力场景，再回来生成预览。')}</div>
-            <button class="btn btn-primary" onclick="window.location.href='templates.html'">${t('去选模板')}</button>
+            <strong>No template selected</strong>
+            <div class="muted">Choose a template first, then come back to create a preview.</div>
+            <button class="btn btn-primary" onclick="window.location.href='templates.html'">Open templates</button>
           </div>
         `;
-        document.getElementById('to-pricing-btn').disabled = true;
+        toPricingButton.disabled = true;
+        runHDButton.disabled = true;
         return;
       }
 
       if (!state.generated) {
         wrapper.innerHTML = `
           <div class="empty-card">
-            <strong>${t('还没有生成预览图')}</strong>
-            <div class="muted">${t('点击上方“开始生成”，系统会调用后端创建任务并返回进度。')}</div>
+            <strong>No preview yet</strong>
+            <div class="muted">Create the first preview job, wait for completion, then choose one result.</div>
           </div>
         `;
-        document.getElementById('to-pricing-btn').disabled = true;
+        toPricingButton.disabled = true;
+        runHDButton.disabled = true;
         return;
       }
 
       wrapper.innerHTML = `
         <div class="section-head" style="margin-top: 10px;">
           <div>
-            <h2 style="font-size: 24px; margin-bottom: 6px;">${t('选择你最满意的预览图')}</h2>
-            <p>${t('结果页建议只给少量高质量候选，不要一次塞太多图，否则用户很难决策。')}</p>
+            <h2 style="font-size: 24px; margin-bottom: 6px;">Choose your preferred preview</h2>
+            <p>Preview results come from backend preview items, and HD refine uses the chosen result asset.</p>
           </div>
         </div>
         <div class="result-grid" id="result-grid"></div>
@@ -207,9 +220,9 @@
       document.getElementById('result-grid').innerHTML = catalogs.results.map((item) => {
         const safeId = escapeAttr(item.id);
         const safeName = escapeHtml(item.name);
-        const safeBadge = escapeHtml(item.badge);
-        const safeDesc = escapeHtml(item.desc);
-        const safeScore = escapeHtml(item.score);
+        const safeBadge = escapeHtml(item.badge || '-');
+        const safeDesc = escapeHtml(item.desc || '-');
+        const safeScore = escapeHtml(item.score || '-');
         const safeImageUrl = item.imageUrl ? escapeAttr(item.imageUrl) : '';
         const mediaMarkup = safeImageUrl
           ? `<div class="media-box has-image"><img class="result-image" src="${safeImageUrl}" alt="${safeName}"><div class="media-box-overlay"><strong>${safeName}</strong><span class="badge badge-light">${safeBadge}</span></div></div>`
@@ -218,8 +231,8 @@
           <button class="result-card ${state.selectedResult === item.id ? 'selected' : ''}" data-result="${safeId}">
             ${mediaMarkup}
             <strong style="margin-top: 12px; display: block;">${safeName}</strong>
-            <div class="muted">${t(item.desc)}</div>
-            <div class="summary-pair"><span>${t('一致性评分')}</span><span>${safeScore}</span></div>
+            <div class="muted">${safeDesc}</div>
+            <div class="summary-pair"><span>Score</span><span>${safeScore}</span></div>
           </button>
         `;
       }).join('');
@@ -229,11 +242,14 @@
           patchState({ selectedResult: button.dataset.result, purchased: false });
           renderResults();
           renderStudioSummary();
-          toast('已选中预览图，可进入支付页');
+          toast('Preview result selected');
         };
       });
 
-      document.getElementById('to-pricing-btn').disabled = !state.selectedResult;
+      const selectedResult = catalogs.results.find((item) => item.id === state.selectedResult);
+      const canUseSelectedResult = Boolean(selectedResult && selectedResult.assetId);
+      toPricingButton.disabled = !canUseSelectedResult;
+      runHDButton.disabled = !canUseSelectedResult;
     }
 
     function renderStudioSummary() {
@@ -241,13 +257,19 @@
       const selectedTemplate = getTemplateById(state.selectedTemplate);
       const selectedResult = catalogs.results.find((item) => item.id === state.selectedResult);
       const selectedRefine = refineOptions.find((item) => item.id === state.refinementLevel);
+      const currentJobTypeLabel = jobTypeLabels[state.currentJobType] || state.currentJobType || 'Preview';
+      const hdSummary = state.lastHDJobNo
+        ? `${state.lastHDJobNo} / ${state.lastHDJobStatus || '-'} / ${state.lastHDJobProgress || 0}%`
+        : 'Not created';
       document.getElementById('studio-summary').innerHTML = `
-        <div class="summary-pair"><span>${t('当前模板')}</span><span>${selectedTemplate ? selectedTemplate.name : t('未选择')}</span></div>
-        <div class="summary-pair"><span>${t('精修偏好')}</span><span>${selectedRefine ? t(selectedRefine.name) : t('像本人优先')}</span></div>
-        <div class="summary-pair"><span>${t('任务编号')}</span><span>${state.currentJobNo || t('未创建')}</span></div>
-        <div class="summary-pair"><span>${t('任务状态')}</span><span>${t(state.currentJobStatus || '未开始')}</span></div>
-        <div class="summary-pair"><span>${t('任务进度')}</span><span>${state.currentJobProgress || 0}%</span></div>
-        <div class="summary-pair"><span>${t('已选结果')}</span><span>${selectedResult ? selectedResult.name : t('未选择')}</span></div>
+        <div class="summary-pair"><span>Template</span><span>${selectedTemplate ? selectedTemplate.name : '-'}</span></div>
+        <div class="summary-pair"><span>Refine mode</span><span>${selectedRefine ? selectedRefine.name : '-'}</span></div>
+        <div class="summary-pair"><span>Current job type</span><span>${currentJobTypeLabel}</span></div>
+        <div class="summary-pair"><span>Current job no</span><span>${state.currentJobNo || '-'}</span></div>
+        <div class="summary-pair"><span>Current job status</span><span>${state.currentJobStatus || '-'}</span></div>
+        <div class="summary-pair"><span>Current job progress</span><span>${state.currentJobProgress || 0}%</span></div>
+        <div class="summary-pair"><span>Selected result</span><span>${selectedResult ? selectedResult.name : '-'}</span></div>
+        <div class="summary-pair"><span>HD job</span><span>${hdSummary}</span></div>
       `;
     }
 
@@ -256,13 +278,19 @@
         return;
       }
       catalogs.results = job.preview_items.map((item) => ({
-        id: item.code,
+        id: String(item.asset_id || item.code),
+        resultCode: item.code,
+        assetId: item.asset_id || null,
         name: item.name,
         badge: item.highlight,
         desc: item.description,
         score: item.score,
         imageUrl: item.image_url || '',
       }));
+    }
+
+    function isPreviewJob(job) {
+      return (job.job_type || getState().currentJobType || 'preview') === 'preview';
     }
 
     function stopPolling() {
@@ -275,73 +303,175 @@
     async function pollJob(jobId) {
       try {
         const job = await getGenerationJob(jobId);
-        patchState({
+        const jobType = job.job_type || getState().currentJobType || 'preview';
+        const nextState = {
           currentJobId: job.id,
           currentJobNo: job.job_no,
           currentJobStatus: job.status,
           currentJobProgress: job.progress || 0,
           currentStage: job.stage || null,
-        });
+          currentJobType: jobType,
+        };
+        if (!isPreviewJob(job)) {
+          nextState.lastHDJobId = job.id;
+          nextState.lastHDJobNo = job.job_no;
+          nextState.lastHDJobStatus = job.status;
+          nextState.lastHDJobProgress = job.progress || 0;
+          nextState.lastHDJobType = jobType;
+        }
+        patchState(nextState);
         applyJobStage(job);
         renderStudioSummary();
 
         if (job.status === 'succeeded') {
-          syncResultsFromJob(job);
-          patchState({ generated: true, lastGeneratedAt: formatLocalTime() });
-          renderResults();
+          if (isPreviewJob(job)) {
+            syncResultsFromJob(job);
+            patchState({ generated: true, lastGeneratedAt: formatLocalTime() });
+            renderResults();
+            renderStudioSummary();
+            stopPolling();
+            toast('Preview finished, choose a result');
+            return;
+          }
+          patchState({
+            lastHDJobId: job.id,
+            lastHDJobNo: job.job_no,
+            lastHDJobStatus: job.status,
+            lastHDJobProgress: job.progress || 100,
+            lastHDJobType: jobType,
+          });
           renderStudioSummary();
           stopPolling();
-          toast('后端任务已完成，请选择结果图');
+          toast('HD job finished');
           return;
         }
 
         if (job.status === 'failed') {
           stopPolling();
-          toast('生成任务失败，请重试');
+          toast(isPreviewJob(job) ? 'Preview job failed' : 'HD job failed');
           return;
         }
 
         jobTimer = setTimeout(() => pollJob(jobId), 1000);
       } catch (error) {
         stopPolling();
-        toast(error.message || '获取任务状态失败');
+        toast(error.message || 'Failed to fetch job state');
       }
     }
 
     async function runGenerate() {
       const state = getState();
       if (!state.selectedTemplate) {
-        toast('请先选择模板');
+        toast('Please choose a template first');
         go('templates.html');
         return;
       }
 
       stopPolling();
-      patchState({ generated: false, selectedResult: null, purchased: false, currentJobProgress: 0, currentJobStatus: 'queued' });
+      patchState({
+        generated: false,
+        selectedResult: null,
+        purchased: false,
+        currentJobProgress: 0,
+        currentJobStatus: 'queued',
+        currentStage: 'queued',
+        currentJobType: 'preview',
+      });
       renderResults();
       renderStudioSummary();
       resetProgressView();
 
       try {
-        const job = await createGenerationJob();
-        patchState({ currentJobId: job.id, currentJobNo: job.job_no, currentJobStatus: job.status, currentJobProgress: job.progress || 0, currentStage: job.stage || null });
+        const job = await createGenerationJob({ jobType: 'preview' });
+        patchState({
+          currentJobId: job.id,
+          currentJobNo: job.job_no,
+          currentJobStatus: job.status,
+          currentJobProgress: job.progress || 0,
+          currentStage: job.stage || null,
+          currentJobType: job.job_type || 'preview',
+        });
         applyJobStage(job);
         renderStudioSummary();
-        toast(`任务已创建：${job.job_no}`);
+        toast(`Preview job created: ${job.job_no}`);
         pollJob(job.id);
       } catch (error) {
-        toast(error.message || '创建任务失败');
+        toast(error.message || 'Failed to create preview job');
+      }
+    }
+
+    async function runHDGenerate() {
+      const state = getState();
+      const selectedResult = catalogs.results.find((item) => item.id === state.selectedResult);
+      if (!state.selectedTemplate) {
+        toast('Please choose a template first');
+        go('templates.html');
+        return;
+      }
+      if (!selectedResult || !selectedResult.assetId) {
+        toast('Please choose a preview result with a real asset id');
+        return;
+      }
+
+      stopPolling();
+      patchState({
+        currentJobProgress: 0,
+        currentJobStatus: 'queued',
+        currentStage: 'queued',
+        currentJobType: 'hd',
+        lastHDJobStatus: 'queued',
+        lastHDJobProgress: 0,
+      });
+      renderStudioSummary();
+      resetProgressView();
+
+      try {
+        const job = await createGenerationJob({
+          jobType: 'hd',
+          selectedResultAssetId: selectedResult.assetId,
+          refinementLevel: state.refinementLevel,
+        });
+        patchState({
+          currentJobId: job.id,
+          currentJobNo: job.job_no,
+          currentJobStatus: job.status,
+          currentJobProgress: job.progress || 0,
+          currentStage: job.stage || null,
+          currentJobType: job.job_type || 'hd',
+          lastHDJobId: job.id,
+          lastHDJobNo: job.job_no,
+          lastHDJobStatus: job.status,
+          lastHDJobProgress: job.progress || 0,
+          lastHDJobType: job.job_type || 'hd',
+        });
+        applyJobStage(job);
+        renderStudioSummary();
+        toast(`HD job created: ${job.job_no}`);
+        pollJob(job.id);
+      } catch (error) {
+        toast(error.message || 'Failed to create HD job');
       }
     }
 
     document.getElementById('run-btn').onclick = runGenerate;
+    document.getElementById('run-hd-btn').onclick = runHDGenerate;
     document.getElementById('rerun-btn').onclick = () => {
       stopPolling();
-      patchState({ generated: false, selectedResult: null, purchased: false, currentJobId: null, currentJobNo: null, currentJobStatus: null, currentJobProgress: 0, currentStage: null });
+      patchState({
+        generated: false,
+        selectedResult: null,
+        purchased: false,
+        currentJobId: null,
+        currentJobNo: null,
+        currentJobStatus: null,
+        currentJobProgress: 0,
+        currentStage: null,
+        currentJobType: 'preview',
+      });
       resetProgressView();
       renderResults();
       renderStudioSummary();
-      toast('已重置当前结果，可重新生成');
+      toast('Studio state reset');
     };
     document.getElementById('to-pricing-btn').onclick = () => go('pricing.html');
 
@@ -350,10 +480,16 @@
       renderRefineGrid();
       renderResults();
       renderStudioSummary();
-      if (state.currentJobId && state.currentJobStatus && state.currentJobStatus !== 'succeeded') {
+      if (state.currentJobId && state.currentJobStatus && !['succeeded', 'failed'].includes(state.currentJobStatus)) {
         pollJob(state.currentJobId);
       } else if (state.currentJobProgress) {
-        applyJobStage({ status: state.currentJobStatus, progress: state.currentJobProgress, stage: state.currentStage, stage_text: '已恢复上次任务状态。' });
+        applyJobStage({
+          status: state.currentJobStatus,
+          progress: state.currentJobProgress,
+          stage: state.currentStage,
+          job_type: state.currentJobType || 'preview',
+          stage_text: 'Recovered previous job state.',
+        });
       } else {
         resetProgressView();
       }

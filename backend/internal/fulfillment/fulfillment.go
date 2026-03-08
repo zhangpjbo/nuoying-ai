@@ -7,7 +7,9 @@ import (
 	"sync"
 	"time"
 
+	"nuoying-ai/backend/internal/asset"
 	"nuoying-ai/backend/internal/order"
+	"nuoying-ai/backend/internal/persistence"
 )
 
 const (
@@ -56,6 +58,8 @@ type Item struct {
 	PlanName        string        `json:"plan_name"`
 	TemplateName    string        `json:"template_name"`
 	ResultName      string        `json:"result_name"`
+	SelectedResultAssetID int64   `json:"selected_result_asset_id,omitempty"`
+	SelectedResultAsset   *asset.Asset `json:"selected_result_asset,omitempty"`
 	PrintOptionID   string        `json:"print_option_id"`
 	PrintOptionName string        `json:"print_option_name"`
 	History         []HistoryItem `json:"history"`
@@ -124,6 +128,9 @@ func stageCatalog(stage string) stageMeta {
 }
 
 func Ensure(orderNo string) (Item, error) {
+	if persistence.Enabled() {
+		return ensureInDB(orderNo)
+	}
 	orderItem, ok := order.Get(orderNo)
 	if !ok {
 		return Item{}, fmt.Errorf("order not found")
@@ -132,6 +139,12 @@ func Ensure(orderNo string) (Item, error) {
 }
 
 func EnsureByOrder(orderItem order.Item) Item {
+	if persistence.Enabled() {
+		item, err := ensureByOrderInDB(orderItem)
+		if err == nil {
+			return item
+		}
+	}
 	fulfillmentMu.Lock()
 	defer fulfillmentMu.Unlock()
 
@@ -163,6 +176,7 @@ func EnsureByOrder(orderItem order.Item) Item {
 			PlanName:        orderItem.PlanName,
 			TemplateName:    orderItem.TemplateName,
 			ResultName:      orderItem.ResultName,
+			SelectedResultAssetID: orderItem.SelectedResultAssetID,
 			PrintOptionID:   orderItem.PrintOptionID,
 			PrintOptionName: orderItem.PrintOptionName,
 			History:         []HistoryItem{{Stage: stage, Label: meta.Label, Note: meta.Desc, Time: now}},
@@ -181,6 +195,7 @@ func EnsureByOrder(orderItem order.Item) Item {
 	item.PlanName = orderItem.PlanName
 	item.TemplateName = orderItem.TemplateName
 	item.ResultName = orderItem.ResultName
+	item.SelectedResultAssetID = orderItem.SelectedResultAssetID
 	item.PrintOptionID = orderItem.PrintOptionID
 	item.PrintOptionName = orderItem.PrintOptionName
 	item.SLAText = defaultSLA(deliveryType)
@@ -193,17 +208,25 @@ func EnsureByOrder(orderItem order.Item) Item {
 }
 
 func Get(orderNo string) (Item, bool) {
+	if persistence.Enabled() {
+		return getFromDB(orderNo)
+	}
 	fulfillmentMu.Lock()
 	defer fulfillmentMu.Unlock()
 	item, ok := items[orderNo]
+	enrichSelectedResultAsset(&item)
 	return item, ok
 }
 
 func List() []Item {
+	if persistence.Enabled() {
+		return listFromDB(0)
+	}
 	fulfillmentMu.Lock()
 	defer fulfillmentMu.Unlock()
 	result := make([]Item, 0, len(items))
 	for _, item := range items {
+		enrichSelectedResultAsset(&item)
 		result = append(result, item)
 	}
 	sort.Slice(result, func(i, j int) bool {
@@ -220,6 +243,9 @@ func SyncWithOrders(orderItems []order.Item) []Item {
 }
 
 func Update(orderNo string, req UpdateRequest) (Item, error) {
+	if persistence.Enabled() {
+		return updateInDB(orderNo, req)
+	}
 	orderItem, ok := order.Get(orderNo)
 	if !ok {
 		return Item{}, fmt.Errorf("order not found")
@@ -282,6 +308,17 @@ func applyStage(item Item, stage, note string) Item {
 	return item
 }
 
+func enrichSelectedResultAsset(item *Item) {
+	if item == nil || item.SelectedResultAssetID <= 0 {
+		return
+	}
+	assetItem, ok := asset.Get(item.SelectedResultAssetID)
+	if !ok {
+		return
+	}
+	item.SelectedResultAsset = &assetItem
+}
+
 func deliveryTypeByOrder(orderItem order.Item) string {
 	if orderItem.PrintOptionID == "digital-only" {
 		return "digital"
@@ -338,6 +375,9 @@ func defaultSLA(deliveryType string) string {
 }
 
 func ListByUser(userID int64) []Item {
+	if persistence.Enabled() {
+		return listFromDB(userID)
+	}
 	items := List()
 	result := make([]Item, 0, len(items))
 	for _, item := range items {

@@ -41,6 +41,7 @@ type AttemptRecord struct {
 	ErrorMessage string    `json:"error_message,omitempty"`
 	Retryable    bool      `json:"retryable"`
 	Compensated  bool      `json:"compensated"`
+	Recovered    bool      `json:"recovered"`
 	StartedAt    time.Time `json:"started_at"`
 	FinishedAt   time.Time `json:"finished_at,omitempty"`
 }

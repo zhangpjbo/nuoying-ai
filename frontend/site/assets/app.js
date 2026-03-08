@@ -3,40 +3,40 @@ const pendingToastKey = 'nuoying_pending_toast';
 
 const catalogs = {
   templates: [
-    { id: 'korean-minimal', templateId: 1, name: '韩式简约', tag: '首推', category: 'hot', desc: '妆造干净、面部容错率高，最适合首单试拍。', fit: '适合首次转化 / 像本人优先', scene: '纯色影棚 + 柔光窗景', eta: '2 分钟预览', level: 'normal' },
-    { id: 'garden-story', templateId: 2, name: '森系草坪', tag: '高转化', category: 'outdoor', desc: '自然光与草坪场景更容易让用户觉得温柔、真实。', fit: '适合情侣感 / 社交分享', scene: '草坪 + 花艺 + 午后逆光', eta: '3 分钟预览', level: 'normal' },
-    { id: 'chinese-ceremony', templateId: 3, name: '中式禧服', tag: '打印友好', category: 'print', desc: '适合高客单价与线下打印，封面感强。', fit: '适合摆台 / 父母长辈偏好', scene: '禧堂 + 龙凤褂 + 大红布景', eta: '4 分钟预览', level: 'premium' },
-    { id: 'light-luxury', templateId: 4, name: '轻奢主纱', tag: '会员专享', category: 'vip', desc: '礼服层次更丰富，适合做主视觉和首图成交。', fit: '适合封面图 / 高级感', scene: '高定礼服 + 金属棚拍', eta: '3 分钟预览', level: 'premium' },
-    { id: 'beach-sunset', templateId: 5, name: '海边日落', tag: '氛围感', category: 'outdoor', desc: '偏电影感，适合做差异化模板和高分享率传播。', fit: '适合年轻客群 / 情绪氛围', scene: '日落海岸 + 长头纱', eta: '4 分钟预览', level: 'premium' },
-    { id: 'city-night', templateId: 6, name: '城市夜景', tag: '新风格', category: 'hot', desc: '适合内容传播 / 年轻化。', fit: '适合内容传播 / 年轻化', scene: '城市光斑 + 夜景街拍', eta: '3 分钟预览', level: 'normal' },
+    { id: 'korean-minimal', templateId: 1, name: '闊╁紡绠€绾?, tag: '棣栨帹', category: 'hot', desc: '濡嗛€犲共鍑€銆侀潰閮ㄥ閿欑巼楂橈紝鏈€閫傚悎棣栧崟璇曟媿銆?, fit: '閫傚悎棣栨杞寲 / 鍍忔湰浜轰紭鍏?, scene: '绾壊褰辨 + 鏌斿厜绐楁櫙', eta: '2 鍒嗛挓棰勮', level: 'normal' },
+    { id: 'garden-story', templateId: 2, name: '妫郴鑽夊潽', tag: '楂樿浆鍖?, category: 'outdoor', desc: '鑷劧鍏変笌鑽夊潽鍦烘櫙鏇村鏄撹鐢ㄦ埛瑙夊緱娓╂煍銆佺湡瀹炪€?, fit: '閫傚悎鎯呬荆鎰?/ 绀句氦鍒嗕韩', scene: '鑽夊潽 + 鑺辫壓 + 鍗堝悗閫嗗厜', eta: '3 鍒嗛挓棰勮', level: 'normal' },
+    { id: 'chinese-ceremony', templateId: 3, name: '涓紡绂ф湇', tag: '鎵撳嵃鍙嬪ソ', category: 'print', desc: '閫傚悎楂樺鍗曚环涓庣嚎涓嬫墦鍗帮紝灏侀潰鎰熷己銆?, fit: '閫傚悎鎽嗗彴 / 鐖舵瘝闀胯緢鍋忓ソ', scene: '绂у爞 + 榫欏嚖瑜?+ 澶х孩甯冩櫙', eta: '4 鍒嗛挓棰勮', level: 'premium' },
+    { id: 'light-luxury', templateId: 4, name: '杞诲ア涓荤罕', tag: '浼氬憳涓撲韩', category: 'vip', desc: '绀兼湇灞傛鏇翠赴瀵岋紝閫傚悎鍋氫富瑙嗚鍜岄鍥炬垚浜ゃ€?, fit: '閫傚悎灏侀潰鍥?/ 楂樼骇鎰?, scene: '楂樺畾绀兼湇 + 閲戝睘妫氭媿', eta: '3 鍒嗛挓棰勮', level: 'premium' },
+    { id: 'beach-sunset', templateId: 5, name: '娴疯竟鏃ヨ惤', tag: '姘涘洿鎰?, category: 'outdoor', desc: '鍋忕數褰辨劅锛岄€傚悎鍋氬樊寮傚寲妯℃澘鍜岄珮鍒嗕韩鐜囦紶鎾€?, fit: '閫傚悎骞磋交瀹㈢兢 / 鎯呯华姘涘洿', scene: '鏃ヨ惤娴峰哺 + 闀垮ご绾?, eta: '4 鍒嗛挓棰勮', level: 'premium' },
+    { id: 'city-night', templateId: 6, name: '鍩庡競澶滄櫙', tag: '鏂伴鏍?, category: 'hot', desc: '閫傚悎鍐呭浼犳挱 / 骞磋交鍖栥€?, fit: '閫傚悎鍐呭浼犳挱 / 骞磋交鍖?, scene: '鍩庡競鍏夋枒 + 澶滄櫙琛楁媿', eta: '3 鍒嗛挓棰勮', level: 'normal' },
   ],
   results: [
-    { id: 'result-a', name: '方案 A', badge: '像本人', desc: '人物一致性最自然，适合直接精修。', score: '92%' },
-    { id: 'result-b', name: '方案 B', badge: '构图优先', desc: '构图更舒展，适合做封面和横版海报。', score: '89%' },
-    { id: 'result-c', name: '方案 C', badge: '氛围最佳', desc: '氛围光影更强，适合社交平台分享。', score: '90%' },
-    { id: 'result-d', name: '方案 D', badge: '打印推荐', desc: '构图稳、留白足，适合打印与相册排版。', score: '88%' },
+    { id: 'result-a', name: '鏂规 A', badge: '鍍忔湰浜?, desc: '浜虹墿涓€鑷存€ф渶鑷劧锛岄€傚悎鐩存帴绮句慨銆?, score: '92%' },
+    { id: 'result-b', name: '鏂规 B', badge: '鏋勫浘浼樺厛', desc: '鏋勫浘鏇磋垝灞曪紝閫傚悎鍋氬皝闈㈠拰妯増娴锋姤銆?, score: '89%' },
+    { id: 'result-c', name: '鏂规 C', badge: '姘涘洿鏈€浣?, desc: '姘涘洿鍏夊奖鏇村己锛岄€傚悎绀句氦骞冲彴鍒嗕韩銆?, score: '90%' },
+    { id: 'result-d', name: '鏂规 D', badge: '鎵撳嵃鎺ㄨ崘', desc: '鏋勫浘绋炽€佺暀鐧借冻锛岄€傚悎鎵撳嵃涓庣浉鍐屾帓鐗堛€?, score: '88%' },
   ],
   creditPlans: [
-    { id: 'credit-lite', name: '单次精修包', desc: '适合先验证成交链路，首期最容易卖。', points: '赠送 18 积分', deliverables: '1 张高清 + 基础精修 + 电子下载' },
-    { id: 'credit-standard', name: '标准成交包', desc: '适合作为默认主推套餐，提高客单价。', points: '赠送 42 积分', deliverables: '4 张高清 + 排版海报 + 电子下载' },
-    { id: 'credit-print', name: '打印加值包', desc: '用于验证打印转化与线下交付能力。', points: '赠送 66 积分', deliverables: '8 张高清 + 打印排版 + 相框优惠券' },
+    { id: 'credit-lite', name: '鍗曟绮句慨鍖?, desc: '閫傚悎鍏堥獙璇佹垚浜ら摼璺紝棣栨湡鏈€瀹规槗鍗栥€?, points: '璧犻€?18 绉垎', deliverables: '1 寮犻珮娓?+ 鍩虹绮句慨 + 鐢靛瓙涓嬭浇' },
+    { id: 'credit-standard', name: '鏍囧噯鎴愪氦鍖?, desc: '閫傚悎浣滀负榛樿涓绘帹濂楅锛屾彁楂樺鍗曚环銆?, points: '璧犻€?42 绉垎', deliverables: '4 寮犻珮娓?+ 鎺掔増娴锋姤 + 鐢靛瓙涓嬭浇' },
+    { id: 'credit-print', name: '鎵撳嵃鍔犲€煎寘', desc: '鐢ㄤ簬楠岃瘉鎵撳嵃杞寲涓庣嚎涓嬩氦浠樿兘鍔涖€?, points: '璧犻€?66 绉垎', deliverables: '8 寮犻珮娓?+ 鎵撳嵃鎺掔増 + 鐩告浼樻儬鍒? },
   ],
   subscriptionPlans: [
-    { id: 'sub-month', name: '月度会员', desc: '适合高频用户，首期可以先卖这一档。', points: '每月返 120 积分', deliverables: '优先队列 + 模板抢先用 + 打印 95 折' },
-    { id: 'sub-quarter', name: '季度会员', desc: '适合摄影工作室和内容创作者。', points: '每季返 420 积分', deliverables: '极速生成 + 专属客服 + 打印 9 折' },
+    { id: 'sub-month', name: '鏈堝害浼氬憳', desc: '閫傚悎楂橀鐢ㄦ埛锛岄鏈熷彲浠ュ厛鍗栬繖涓€妗ｃ€?, points: '姣忔湀杩?120 绉垎', deliverables: '浼樺厛闃熷垪 + 妯℃澘鎶㈠厛鐢?+ 鎵撳嵃 95 鎶? },
+    { id: 'sub-quarter', name: '瀛ｅ害浼氬憳', desc: '閫傚悎鎽勫奖宸ヤ綔瀹ゅ拰鍐呭鍒涗綔鑰呫€?, points: '姣忓杩?420 绉垎', deliverables: '鏋侀€熺敓鎴?+ 涓撳睘瀹㈡湇 + 鎵撳嵃 9 鎶? },
   ],
   printOptions: [
-    { id: 'digital-only', name: '仅电子交付', desc: '先拿电子版，适合低门槛成交。' },
-    { id: 'print-basic', name: 'A4 精修打印', desc: '含 4 张精修打印与防水包装。' },
-    { id: 'print-album', name: '轻相册礼盒', desc: '含 12P 相册排版与礼盒包装。' },
+    { id: 'digital-only', name: '浠呯數瀛愪氦浠?, desc: '鍏堟嬁鐢靛瓙鐗堬紝閫傚悎浣庨棬妲涙垚浜ゃ€? },
+    { id: 'print-basic', name: 'A4 绮句慨鎵撳嵃', desc: '鍚?4 寮犵簿淇墦鍗颁笌闃叉按鍖呰銆? },
+    { id: 'print-album', name: '杞荤浉鍐岀ぜ鐩?, desc: '鍚?12P 鐩稿唽鎺掔増涓庣ぜ鐩掑寘瑁呫€? },
   ],
   paymentMethods: [
-    { id: 'wechat_pay', name: '微信支付', provider: 'wechatpay', category: 'wallet', checkoutMode: 'redirect', desc: '适合中国大陆 H5 与小程序支付。' },
-    { id: 'alipay', name: '支付宝', provider: 'alipay', category: 'wallet', checkoutMode: 'redirect', desc: '适合中国大陆网页与移动支付。' },
-    { id: 'stripe_card', name: '银行卡', provider: 'stripe', category: 'card', checkoutMode: 'hosted', desc: '支持全球主要信用卡与借记卡。' },
-    { id: 'paypal', name: 'PayPal', provider: 'paypal', category: 'wallet', checkoutMode: 'redirect', desc: '适合全球跨境数字商品支付。' },
-    { id: 'apple_pay', name: 'Apple Pay', provider: 'stripe', category: 'wallet', checkoutMode: 'hosted', desc: '适合苹果设备上的快捷支付。' },
-    { id: 'google_pay', name: 'Google Pay', provider: 'stripe', category: 'wallet', checkoutMode: 'hosted', desc: '适合安卓设备上的快捷支付。' },
+    { id: 'wechat_pay', name: '寰俊鏀粯', provider: 'wechatpay', category: 'wallet', checkoutMode: 'redirect', desc: '閫傚悎涓浗澶ч檰 H5 涓庡皬绋嬪簭鏀粯銆? },
+    { id: 'alipay', name: '鏀粯瀹?, provider: 'alipay', category: 'wallet', checkoutMode: 'redirect', desc: '閫傚悎涓浗澶ч檰缃戦〉涓庣Щ鍔ㄦ敮浠樸€? },
+    { id: 'stripe_card', name: '閾惰鍗?, provider: 'stripe', category: 'card', checkoutMode: 'hosted', desc: '鏀寔鍏ㄧ悆涓昏淇＄敤鍗′笌鍊熻鍗°€? },
+    { id: 'paypal', name: 'PayPal', provider: 'paypal', category: 'wallet', checkoutMode: 'redirect', desc: '閫傚悎鍏ㄧ悆璺ㄥ鏁板瓧鍟嗗搧鏀粯銆? },
+    { id: 'apple_pay', name: 'Apple Pay', provider: 'stripe', category: 'wallet', checkoutMode: 'hosted', desc: '閫傚悎鑻规灉璁惧涓婄殑蹇嵎鏀粯銆? },
+    { id: 'google_pay', name: 'Google Pay', provider: 'stripe', category: 'wallet', checkoutMode: 'hosted', desc: '閫傚悎瀹夊崜璁惧涓婄殑蹇嵎鏀粯銆? },
   ],
 };
 
@@ -68,6 +68,7 @@ const defaultState = {
   latestPaymentNo: null,
   latestCheckoutUrl: null,
   latestPaymentProvider: null,
+  latestPaymentProviderMode: null,
   latestPaymentStatus: null,
   latestPaymentFailureReason: null,
   lastGeneratedAt: null,
@@ -81,6 +82,12 @@ const defaultState = {
   currentJobStatus: null,
   currentJobProgress: 0,
   currentStage: null,
+  currentJobType: 'preview',
+  lastHDJobId: null,
+  lastHDJobNo: null,
+  lastHDJobStatus: null,
+  lastHDJobProgress: 0,
+  lastHDJobType: null,
   accessToken: null,
   refreshToken: null,
   currentUser: null,
@@ -210,18 +217,18 @@ function formatLocalTime(date = new Date()) {
 }
 
 const fulfillmentStageCatalog = {
-  awaiting_payment: { label: '待支付', tone: 'slate', desc: '订单尚未支付完成，暂不进入履约。' },
-  pending_review: { label: '待审核', tone: 'warning', desc: '已支付，等待确认素材、模板与打印需求。' },
-  queued_for_print: { label: '待排产', tone: 'warning', desc: '订单已进入打印队列，等待排版与出片。' },
-  printing: { label: '打印中', tone: 'accent', desc: '正在执行打印与后期出片。' },
-  qc_review: { label: '质检中', tone: 'accent', desc: '正在校验成片、色彩、裁切与包装信息。' },
-  ready_to_ship: { label: '待发货', tone: 'warning', desc: '质检通过，等待录入物流单号与交付。' },
-  shipped: { label: '已发货', tone: 'accent', desc: '物流单已创建，正在运输途中。' },
-  delivered: { label: '已签收', tone: 'success', desc: '纸质婚照或电子成片已交付完成。' },
-  issue_hold: { label: '异常拦截', tone: 'danger', desc: '履约异常，需要人工介入处理。' },
-  digital_preparing: { label: '电子交付处理中', tone: 'accent', desc: '正在准备高清电子成片与下载包。' },
-  digital_ready: { label: '电子成片可下载', tone: 'success', desc: '高清电子成片已可下载。' },
-  canceled: { label: '已取消', tone: 'danger', desc: '履约已取消。' },
+  awaiting_payment: { label: '寰呮敮浠?, tone: 'slate', desc: '璁㈠崟灏氭湭鏀粯瀹屾垚锛屾殏涓嶈繘鍏ュ饱绾︺€? },
+  pending_review: { label: '寰呭鏍?, tone: 'warning', desc: '宸叉敮浠橈紝绛夊緟纭绱犳潗銆佹ā鏉夸笌鎵撳嵃闇€姹傘€? },
+  queued_for_print: { label: '寰呮帓浜?, tone: 'warning', desc: '璁㈠崟宸茶繘鍏ユ墦鍗伴槦鍒楋紝绛夊緟鎺掔増涓庡嚭鐗囥€? },
+  printing: { label: '鎵撳嵃涓?, tone: 'accent', desc: '姝ｅ湪鎵ц鎵撳嵃涓庡悗鏈熷嚭鐗囥€? },
+  qc_review: { label: '璐ㄦ涓?, tone: 'accent', desc: '姝ｅ湪鏍￠獙鎴愮墖銆佽壊褰┿€佽鍒囦笌鍖呰淇℃伅銆? },
+  ready_to_ship: { label: '寰呭彂璐?, tone: 'warning', desc: '璐ㄦ閫氳繃锛岀瓑寰呭綍鍏ョ墿娴佸崟鍙蜂笌浜や粯銆? },
+  shipped: { label: '宸插彂璐?, tone: 'accent', desc: '鐗╂祦鍗曞凡鍒涘缓锛屾鍦ㄨ繍杈撻€斾腑銆? },
+  delivered: { label: '宸茬鏀?, tone: 'success', desc: '绾歌川濠氱収鎴栫數瀛愭垚鐗囧凡浜や粯瀹屾垚銆? },
+  issue_hold: { label: '寮傚父鎷︽埅', tone: 'danger', desc: '灞ョ害寮傚父锛岄渶瑕佷汉宸ヤ粙鍏ュ鐞嗐€? },
+  digital_preparing: { label: '鐢靛瓙浜や粯澶勭悊涓?, tone: 'accent', desc: '姝ｅ湪鍑嗗楂樻竻鐢靛瓙鎴愮墖涓庝笅杞藉寘銆? },
+  digital_ready: { label: '鐢靛瓙鎴愮墖鍙笅杞?, tone: 'success', desc: '楂樻竻鐢靛瓙鎴愮墖宸插彲涓嬭浇銆? },
+  canceled: { label: '宸插彇娑?, tone: 'danger', desc: '灞ョ害宸插彇娑堛€? },
 };
 
 function getFulfillmentStageMeta(stage = 'pending_review') {
@@ -318,13 +325,13 @@ function ensureFulfillmentForOrder(orderRef, extra = {}) {
     note: extra.note || meta.desc,
     carrier: extra.carrier || null,
     trackingNo: extra.trackingNo || null,
-    recipientName: extra.recipientName || '演示用户',
+    recipientName: extra.recipientName || '婕旂ず鐢ㄦ埛',
     recipientPhone: extra.recipientPhone || '+86 138 0000 0000',
-    region: extra.region || (order.country === 'CN' ? '中国大陆' : 'Global'),
-    city: extra.city || (order.country === 'CN' ? '上海' : 'Singapore'),
-    addressLine1: extra.addressLine1 || (order.country === 'CN' ? '静安区示例路 88 号' : '1 Demo Street'),
+    region: extra.region || (order.country === 'CN' ? '涓浗澶ч檰' : 'Global'),
+    city: extra.city || (order.country === 'CN' ? '涓婃捣' : 'Singapore'),
+    addressLine1: extra.addressLine1 || (order.country === 'CN' ? '闈欏畨鍖虹ず渚嬭矾 88 鍙? : '1 Demo Street'),
     postalCode: extra.postalCode || (order.country === 'CN' ? '200040' : '048581'),
-    slaText: extra.slaText || (deliveryType === 'digital' ? '预计 5 - 20 分钟交付电子成片' : '预计 2 - 5 个工作日完成打印与寄送'),
+    slaText: extra.slaText || (deliveryType === 'digital' ? '棰勮 5 - 20 鍒嗛挓浜や粯鐢靛瓙鎴愮墖' : '棰勮 2 - 5 涓伐浣滄棩瀹屾垚鎵撳嵃涓庡瘎閫?),
     history: [buildFulfillmentHistory(stage, extra.note)],
     createdAt,
     updatedAt: createdAt,
@@ -399,6 +406,7 @@ function buildOrderSnapshot(state, extra = {}) {
     templateName: extra.templateName || getTemplateById(templateId)?.name || '-',
     resultId,
     resultName: extra.resultName || catalogs.results.find((item) => item.id === resultId)?.name || '-',
+    selectedResultAssetId: extra.selectedResultAssetId || catalogs.results.find((item) => item.id === resultId)?.assetId || null,
     paymentStatus: extra.paymentStatus || 'pending',
     paymentFailureReason: extra.paymentFailureReason || null,
     createdAt: extra.createdAt || formatLocalTime(),
@@ -533,7 +541,7 @@ function demoPrintRequest() {
   patchState({ printRequested: true });
   const latestPaidOrder = state.orderHistory.find((item) => item.paymentStatus === 'paid');
   if (latestPaidOrder) {
-    ensureFulfillmentForOrder(latestPaidOrder, { note: '用户已提交打印申请，等待进入履约。' });
+    ensureFulfillmentForOrder(latestPaidOrder, { note: '鐢ㄦ埛宸叉彁浜ゆ墦鍗扮敵璇凤紝绛夊緟杩涘叆灞ョ害銆? });
   }
   return true;
 }
@@ -559,7 +567,7 @@ async function request(path, options = {}) {
   }
 
   if (!response.ok || !payload || payload.code !== 0) {
-    throw new Error(payload?.message || '请求失败');
+    throw new Error(payload?.message || '璇锋眰澶辫触');
   }
 
   return payload.data;
@@ -632,12 +640,12 @@ function normalizeTemplate(item) {
     id: item.code,
     templateId: item.id,
     name: item.name,
-    tag: item.highlight_tag || (item.template_level === 'premium' ? '精选' : '推荐'),
+    tag: item.highlight_tag || (item.template_level === 'premium' ? '绮鹃€? : '鎺ㄨ崘'),
     category: item.category_code || 'all',
     desc: item.description,
-    fit: item.fit || '适合双人婚照生成',
-    scene: item.scene || 'AI 场景合成',
-    eta: item.eta_text || '3 分钟预览',
+    fit: item.fit || '閫傚悎鍙屼汉濠氱収鐢熸垚',
+    scene: item.scene || 'AI 鍦烘櫙鍚堟垚',
+    eta: item.eta_text || '3 鍒嗛挓棰勮',
     level: item.template_level || 'normal',
   };
 }
@@ -699,7 +707,7 @@ async function performDirectUpload(token, file) {
   });
 
   if (!response.ok) {
-    throw new Error('对象存储上传失败');
+    throw new Error('瀵硅薄瀛樺偍涓婁紶澶辫触');
   }
 
   return { ok: true, mocked: false };
@@ -742,13 +750,13 @@ async function readImageMeta(file) {
 
 async function uploadSelectedFile(role, file) {
   if (!file) {
-    throw new Error('请选择图片文件');
+    throw new Error('璇烽€夋嫨鍥剧墖鏂囦欢');
   }
 
   const roleMap = { groom: 'groom_photo', bride: 'bride_photo' };
   const assetType = roleMap[role];
   if (!assetType) {
-    throw new Error('未知素材角色');
+    throw new Error('鏈煡绱犳潗瑙掕壊');
   }
 
   const meta = await readImageMeta(file);
@@ -924,23 +932,30 @@ async function triggerPaymentWebhook(provider, payload) {
   });
 }
 
-async function createGenerationJob() {
+async function createGenerationJob(overrides = {}) {
   const state = getState();
-  const template = getTemplateById(state.selectedTemplate);
+  const template = getTemplateById(overrides.templateId || state.selectedTemplate);
+  const jobType = overrides.jobType || 'preview';
+  const selectedResultAssetId = Number(overrides.selectedResultAssetId || catalogs.results.find((item) => item.id === state.selectedResult)?.assetId || 0);
   if (!template) {
-    throw new Error('请先选择模板');
+    throw new Error('Please choose a template first');
   }
-  if (!state.groomAssetIds.length || !state.brideAssetIds.length) {
-    throw new Error('请先完成双方素材上传');
+  if (jobType === 'preview' && (!state.groomAssetIds.length || !state.brideAssetIds.length)) {
+    throw new Error('Please upload both source photos first');
+  }
+  if (jobType !== 'preview' && !selectedResultAssetId) {
+    throw new Error('Please choose a result image to refine');
   }
 
   const data = await request('/api/v1/generation-jobs', {
     method: 'POST',
     body: JSON.stringify({
       template_id: template.templateId,
-      groom_asset_ids: state.groomAssetIds,
-      bride_asset_ids: state.brideAssetIds,
-      job_type: 'preview',
+      groom_asset_ids: jobType === 'preview' ? state.groomAssetIds : [],
+      bride_asset_ids: jobType === 'preview' ? state.brideAssetIds : [],
+      selected_result_asset_id: jobType === 'preview' ? 0 : selectedResultAssetId,
+      refinement_level: overrides.refinementLevel || state.refinementLevel,
+      job_type: jobType,
       use_package_entitlement: state.billingMode === 'subscription',
       use_points: state.billingMode === 'credits',
     }),
@@ -952,10 +967,16 @@ async function createGenerationJob() {
     currentJobStatus: data.status,
     currentJobProgress: data.progress || 0,
     currentStage: data.stage || 'queued',
-    generated: false,
-    selectedResult: null,
-    purchased: false,
+    currentJobType: data.job_type || jobType,
+    generated: jobType === 'preview' ? false : state.generated,
+    selectedResult: jobType === 'preview' ? null : state.selectedResult,
+    purchased: jobType === 'preview' ? false : state.purchased,
     generationCount: state.generationCount + 1,
+    lastHDJobId: jobType === 'preview' ? state.lastHDJobId : data.id,
+    lastHDJobNo: jobType === 'preview' ? state.lastHDJobNo : data.job_no,
+    lastHDJobStatus: jobType === 'preview' ? state.lastHDJobStatus : data.status,
+    lastHDJobProgress: jobType === 'preview' ? state.lastHDJobProgress : (data.progress || 0),
+    lastHDJobType: jobType === 'preview' ? state.lastHDJobType : jobType,
   });
 
   return data;
@@ -1031,7 +1052,6 @@ window.NuoyingSite = {
   getGenerationJob,
   formatLocalTime,
 };
-
 
 
 

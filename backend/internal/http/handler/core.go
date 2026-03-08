@@ -1,7 +1,9 @@
 package handler
 
 import (
+	"strings"
 	"strconv"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"nuoying-ai/backend/internal/aigateway"
@@ -112,12 +114,23 @@ func CreateGenerationJob(ctx *gin.Context) {
 		response.BadRequest(ctx, "invalid request body")
 		return
 	}
-	assetIDs := make([]int64, 0, len(req.GroomAssetIDs)+len(req.BrideAssetIDs))
-	assetIDs = append(assetIDs, req.GroomAssetIDs...)
-	assetIDs = append(assetIDs, req.BrideAssetIDs...)
-	if !asset.OwnsAssets(currentUser.ID, assetIDs) {
-		response.BadRequest(ctx, "assets not found")
-		return
+	jobType := strings.TrimSpace(req.JobType)
+	if jobType == "" {
+		jobType = "preview"
+	}
+	if jobType == "preview" {
+		assetIDs := make([]int64, 0, len(req.GroomAssetIDs)+len(req.BrideAssetIDs))
+		assetIDs = append(assetIDs, req.GroomAssetIDs...)
+		assetIDs = append(assetIDs, req.BrideAssetIDs...)
+		if !asset.OwnsAssets(currentUser.ID, assetIDs) {
+			response.BadRequest(ctx, "assets not found")
+			return
+		}
+	} else if req.SelectedResultAssetID > 0 {
+		if !asset.OwnsAssets(currentUser.ID, []int64{req.SelectedResultAssetID}) {
+			response.BadRequest(ctx, "selected result asset not found")
+			return
+		}
 	}
 	result, err := jobpkg.CreateForUser(currentUser.ID, req)
 	if err != nil {
@@ -128,10 +141,24 @@ func CreateGenerationJob(ctx *gin.Context) {
 	if enriched, ok := jobpkg.SetDispatchMeta(result.ID, dispatch.QueueTier, dispatch.ModelTarget, dispatch.AssignedKey); ok {
 		result = enriched
 	}
-	if enriched, ok := jobpkg.SetExecutionMeta(result.ID, aigwsvc.ProtocolOpenAICompatible, true); ok {
+	if enriched, ok := jobpkg.SetExecutionMeta(result.ID, aigwsvc.ProtocolOpenAICompatible, aigateway.DispatchMode() != "worker"); ok {
 		result = enriched
 	}
 	response.Success(ctx, result)
+}
+
+func ListGenerationJobs(ctx *gin.Context) {
+	currentUser := auth.CurrentUserFromContext(ctx)
+	response.Success(ctx, gin.H{
+		"items": jobpkg.List(jobpkg.ListFilter{
+			UserID:      auth.ScopedUserID(currentUser),
+			Status:      ctx.Query("status"),
+			BeforeID:    parseInt64Query(ctx, "before_id"),
+			CreatedFrom: parseTimeQuery(ctx, "created_from"),
+			CreatedTo:   parseTimeQuery(ctx, "created_to"),
+			Limit:       parsePositiveIntQuery(ctx, "limit", 20),
+		}),
+	})
 }
 
 func GetGenerationJob(ctx *gin.Context) {
@@ -153,6 +180,108 @@ func GetGenerationJob(ctx *gin.Context) {
 	response.Success(ctx, result)
 }
 
+func ListGenerationJobAttempts(ctx *gin.Context) {
+	currentUser := auth.CurrentUserFromContext(ctx)
+	id, err := strconv.ParseInt(ctx.Param("id"), 10, 64)
+	if err != nil {
+		response.BadRequest(ctx, "invalid job id")
+		return
+	}
+	result, ok := jobpkg.Get(id)
+	if !ok || result.UserID != currentUser.ID {
+		response.BadRequest(ctx, "job not found")
+		return
+	}
+	response.Success(ctx, gin.H{"items": jobpkg.ListAttempts(id)})
+}
+
+func ListGenerationJobEvents(ctx *gin.Context) {
+	currentUser := auth.CurrentUserFromContext(ctx)
+	id, err := strconv.ParseInt(ctx.Param("id"), 10, 64)
+	if err != nil {
+		response.BadRequest(ctx, "invalid job id")
+		return
+	}
+	result, ok := jobpkg.Get(id)
+	if !ok || result.UserID != currentUser.ID {
+		response.BadRequest(ctx, "job not found")
+		return
+	}
+	response.Success(ctx, gin.H{"items": jobpkg.ListEvents(id)})
+}
+
+func ListOpsGenerationJobs(ctx *gin.Context) {
+	currentUser := auth.CurrentUserFromContext(ctx)
+	if !auth.IsAdmin(currentUser) {
+		response.Unauthorized(ctx, "admin role required")
+		return
+	}
+	response.Success(ctx, gin.H{
+		"items": jobpkg.List(jobpkg.ListFilter{
+			UserID:      parseInt64Query(ctx, "user_id"),
+			Status:      ctx.Query("status"),
+			BeforeID:    parseInt64Query(ctx, "before_id"),
+			CreatedFrom: parseTimeQuery(ctx, "created_from"),
+			CreatedTo:   parseTimeQuery(ctx, "created_to"),
+			Limit:       parsePositiveIntQuery(ctx, "limit", 50),
+		}),
+	})
+}
+
+func ListOpsGenerationAttempts(ctx *gin.Context) {
+	currentUser := auth.CurrentUserFromContext(ctx)
+	if !auth.IsAdmin(currentUser) {
+		response.Unauthorized(ctx, "admin role required")
+		return
+	}
+	response.Success(ctx, gin.H{
+		"items": jobpkg.SearchAttempts(jobpkg.AttemptFilter{
+			JobID:              parseInt64Query(ctx, "job_id"),
+			Status:             ctx.Query("status"),
+			Provider:           ctx.Query("provider"),
+			KeyAlias:           ctx.Query("key_alias"),
+			ProviderErrorCode: ctx.Query("provider_error_code"),
+			BeforeID:           parseInt64Query(ctx, "before_id"),
+			CreatedFrom:        parseTimeQuery(ctx, "created_from"),
+			CreatedTo:          parseTimeQuery(ctx, "created_to"),
+			Limit:              parsePositiveIntQuery(ctx, "limit", 50),
+		}),
+	})
+}
+
+func ListOpsGenerationEvents(ctx *gin.Context) {
+	currentUser := auth.CurrentUserFromContext(ctx)
+	if !auth.IsAdmin(currentUser) {
+		response.Unauthorized(ctx, "admin role required")
+		return
+	}
+	response.Success(ctx, gin.H{
+		"items": jobpkg.SearchEvents(jobpkg.EventFilter{
+			UserID:      parseInt64Query(ctx, "user_id"),
+			JobID:       parseInt64Query(ctx, "job_id"),
+			EventType:   ctx.Query("event_type"),
+			BeforeID:    parseInt64Query(ctx, "before_id"),
+			CreatedFrom: parseTimeQuery(ctx, "created_from"),
+			CreatedTo:   parseTimeQuery(ctx, "created_to"),
+			Limit:       parsePositiveIntQuery(ctx, "limit", 50),
+		}),
+	})
+}
+
+func GetOpsGenerationStats(ctx *gin.Context) {
+	currentUser := auth.CurrentUserFromContext(ctx)
+	if !auth.IsAdmin(currentUser) {
+		response.Unauthorized(ctx, "admin role required")
+		return
+	}
+	response.Success(ctx, jobpkg.GetStats(jobpkg.StatsFilter{
+		UserID:      parseInt64Query(ctx, "user_id"),
+		CreatedFrom: parseTimeQuery(ctx, "created_from"),
+		CreatedTo:   parseTimeQuery(ctx, "created_to"),
+		GroupLimit:  parsePositiveIntQuery(ctx, "group_limit", 10),
+	}))
+}
+
 func ListPaymentMethods(ctx *gin.Context) {
 	response.Success(ctx, gin.H{
 		"items": payment.ListMethods(ctx.Query("country"), ctx.Query("currency"), ctx.Query("billing_mode")),
@@ -164,6 +293,10 @@ func CreateOrder(ctx *gin.Context) {
 	var req order.CreateRequest
 	if err := ctx.ShouldBindJSON(&req); err != nil {
 		response.BadRequest(ctx, "invalid request body")
+		return
+	}
+	if req.SelectedResultAssetID > 0 && !asset.OwnsAssets(currentUser.ID, []int64{req.SelectedResultAssetID}) {
+		response.BadRequest(ctx, "selected result asset not found")
 		return
 	}
 	result, err := order.CreateForUser(currentUser.ID, req)
@@ -456,4 +589,32 @@ func SimulateAIGateway(ctx *gin.Context) {
 		return
 	}
 	response.Success(ctx, aigateway.Simulate(req))
+}
+
+func parsePositiveIntQuery(ctx *gin.Context, key string, defaultValue int) int {
+	value, err := strconv.Atoi(ctx.Query(key))
+	if err != nil || value <= 0 {
+		return defaultValue
+	}
+	return value
+}
+
+func parseInt64Query(ctx *gin.Context, key string) int64 {
+	value, err := strconv.ParseInt(ctx.Query(key), 10, 64)
+	if err != nil || value < 0 {
+		return 0
+	}
+	return value
+}
+
+func parseTimeQuery(ctx *gin.Context, key string) time.Time {
+	raw := ctx.Query(key)
+	if raw == "" {
+		return time.Time{}
+	}
+	value, err := time.Parse(time.RFC3339, raw)
+	if err != nil {
+		return time.Time{}
+	}
+	return value
 }

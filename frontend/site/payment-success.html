@@ -3,20 +3,20 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>诺影婚照 · 支付完成</title>
+  <title>Nuoying · Payment Success</title>
   <link rel="stylesheet" href="assets/styles.css" />
 </head>
 <body>
   <div class="nav">
     <div class="container nav-inner">
-      <div class="brand">诺影婚照<small>Payment Completed</small></div>
+      <div class="brand">Nuoying<small>Payment Completed</small></div>
       <div class="nav-links">
-        <a class="nav-link" data-nav="index" href="index.html">首页</a>
-        <a class="nav-link" data-nav="upload" href="upload.html">试拍</a>
-        <a class="nav-link" data-nav="templates" href="templates.html">模板</a>
-        <a class="nav-link" data-nav="studio" href="studio.html">工作台</a>
-        <a class="nav-link" data-nav="pricing" href="pricing.html">价格</a>
-        <a class="nav-link active" data-nav="account" href="account.html">我的</a>
+        <a class="nav-link" data-nav="index" href="index.html">Home</a>
+        <a class="nav-link" data-nav="upload" href="upload.html">Upload</a>
+        <a class="nav-link" data-nav="templates" href="templates.html">Templates</a>
+        <a class="nav-link" data-nav="studio" href="studio.html">Studio</a>
+        <a class="nav-link" data-nav="pricing" href="pricing.html">Pricing</a>
+        <a class="nav-link active" data-nav="account" href="account.html">Account</a>
       </div>
     </div>
   </div>
@@ -25,25 +25,25 @@
     <div class="split-layout">
       <div>
         <div class="card">
-          <div class="eyebrow">支付完成</div>
-          <h1 style="margin:16px 0 8px; font-size:42px; letter-spacing:-0.04em;">高清权益已解锁</h1>
-          <p class="body-copy">这页模拟真实支付完成页：优先显示订单状态、支付通道、收银台链接和下一步动作。如果用户支付后从第三方页面返回，这里就是最合适的落点。</p>
+          <div class="eyebrow">Payment Completed</div>
+          <h1 style="margin:16px 0 8px; font-size:42px; letter-spacing:-0.04em;">HD entitlement unlocked</h1>
+          <p class="body-copy">This page restores order and payment state after returning from checkout, and keeps tracking the follow-up HD generation job.</p>
           <div class="hero-actions">
-            <button class="btn btn-primary" onclick="window.location.href='account.html'">进入我的订单</button>
-            <button class="btn btn-secondary" onclick="window.location.href='studio.html'">继续生成新婚照</button>
+            <button class="btn btn-primary" onclick="window.location.href='account.html'">Open my orders</button>
+            <button class="btn btn-secondary" onclick="window.location.href='studio.html'">Back to studio</button>
           </div>
         </div>
 
         <div class="timeline-card" style="margin-top: 16px;">
-          <strong>支付状态恢复</strong>
+          <strong>Recovery timeline</strong>
           <div id="payment-recovery" class="timeline-list" style="margin-top: 12px;"></div>
         </div>
       </div>
 
       <div class="summary-card sticky">
-        <strong>支付完成摘要</strong>
+        <strong>Payment summary</strong>
         <div id="success-summary" class="summary-list" style="margin-top: 12px;"></div>
-        <div class="notice" style="margin-top: 16px;">正式环境里建议这页通过 `orderNo` 或 `paymentNo` 查询服务端状态，而不是只依赖前端本地状态。这样用户换设备、刷新页面也能恢复支付结果。</div>
+        <div class="notice" style="margin-top: 16px;">In production this page should recover state by querying the backend with `orderNo` or `paymentNo`, not only local frontend state.</div>
       </div>
     </div>
   </section>
@@ -60,13 +60,18 @@
       patchState,
       getBackendOrder,
       getPaymentSession,
+      createGenerationJob,
+      getGenerationJob,
       completePurchase,
       ensureBackendFulfillment,
       toast,
       go,
     } = window.NuoyingSite;
+
     markActiveNav('account');
     consumeToast();
+
+    let hdJobTimer = null;
 
     function sleep(ms) {
       return new Promise((resolve) => setTimeout(resolve, ms));
@@ -77,27 +82,105 @@
       return state.orderHistory.some((item) => item.paymentNo === paymentNo && item.paymentStatus === paymentStatus);
     }
 
-    function renderFallback(state) {
+    async function ensureHDJob(order) {
+      const state = getState();
+      if (!order || !order.selected_result_asset_id || state.lastHDJobId) {
+        return null;
+      }
+      const hdJob = await createGenerationJob({
+        jobType: 'hd',
+        selectedResultAssetId: order.selected_result_asset_id,
+        refinementLevel: state.refinementLevel,
+        templateId: order.template_code || state.selectedTemplate,
+      });
+      patchState({
+        lastHDJobId: hdJob.id,
+        lastHDJobNo: hdJob.job_no,
+        lastHDJobStatus: hdJob.status,
+        lastHDJobProgress: hdJob.progress || 0,
+        lastHDJobType: hdJob.job_type || 'hd',
+      });
+      return hdJob;
+    }
+
+    function renderSummary(state, payment) {
+      const paymentNo = payment ? payment.payment_no : (state.latestPaymentNo || '-');
+      const paymentProvider = payment ? payment.provider : (state.latestPaymentProvider || '-');
+      const providerMode = payment ? (payment.provider_mode || '-') : (state.latestPaymentProviderMode || '-');
+      const paymentStatus = payment ? payment.status : (state.latestPaymentStatus || '-');
+      const checkoutUrl = payment ? (payment.checkout_url || '-') : (state.latestCheckoutUrl || '-');
+      const hdSummary = state.lastHDJobNo
+        ? `${state.lastHDJobNo} / ${state.lastHDJobStatus || '-'} / ${state.lastHDJobProgress || 0}%`
+        : '-';
       document.getElementById('success-summary').innerHTML = `
-        <div class="summary-pair"><span>本地订单号</span><span>${state.latestOrderId || '-'}</span></div>
-        <div class="summary-pair"><span>后端订单号</span><span>${state.latestBackendOrderNo || '-'}</span></div>
-        <div class="summary-pair"><span>支付单号</span><span>${state.latestPaymentNo || '-'}</span></div>
-        <div class="summary-pair"><span>支付通道</span><span>${state.latestPaymentProvider || '-'}</span></div>
-        <div class="summary-pair"><span>支付状态</span><span>${state.latestPaymentStatus || '-'}</span></div>
-        <div class="summary-pair"><span>收银台地址</span><span>${state.latestCheckoutUrl || '-'}</span></div>
+        <div class="summary-pair"><span>Local order</span><span>${state.latestOrderId || '-'}</span></div>
+        <div class="summary-pair"><span>Backend order</span><span>${state.latestBackendOrderNo || '-'}</span></div>
+        <div class="summary-pair"><span>Payment no</span><span>${paymentNo}</span></div>
+        <div class="summary-pair"><span>Provider</span><span>${paymentProvider}</span></div>
+        <div class="summary-pair"><span>Mode</span><span>${providerMode}</span></div>
+        <div class="summary-pair"><span>Status</span><span>${paymentStatus}</span></div>
+        <div class="summary-pair"><span>Checkout URL</span><span>${checkoutUrl}</span></div>
+        <div class="summary-pair"><span>HD job</span><span>${hdSummary}</span></div>
       `;
     }
 
+    function renderFallback(state) {
+      renderSummary(state, null);
+    }
+
     function renderRemoteSummary(state, payment) {
-      document.getElementById('success-summary').innerHTML = `
-        <div class="summary-pair"><span>本地订单号</span><span>${state.latestOrderId || '-'}</span></div>
-        <div class="summary-pair"><span>后端订单号</span><span>${state.latestBackendOrderNo || '-'}</span></div>
-        <div class="summary-pair"><span>支付单号</span><span>${payment.payment_no}</span></div>
-        <div class="summary-pair"><span>支付通道</span><span>${payment.provider}</span></div>
-        <div class="summary-pair"><span>接入模式</span><span>${payment.provider_mode || '-'}</span></div>
-        <div class="summary-pair"><span>支付状态</span><span>${payment.status}</span></div>
-        <div class="summary-pair"><span>收银台地址</span><span>${payment.checkout_url}</span></div>
-      `;
+      renderSummary(state, payment);
+    }
+
+    function stopHDJobPolling() {
+      if (hdJobTimer) {
+        clearTimeout(hdJobTimer);
+        hdJobTimer = null;
+      }
+    }
+
+    function renderHDJobTimeline(job, message) {
+      const container = document.getElementById('payment-recovery');
+      const text = message || (job ? `${job.job_no} / ${job.status} / ${job.progress || 0}%` : 'HD job is running');
+      const className = job && job.status === 'succeeded' ? 'timeline-item done' : 'timeline-item';
+      const html = `<div class="${className}" data-hd-job-item="true"><strong>HD job</strong><div class="muted">${text}</div></div>`;
+      const current = container.querySelector('[data-hd-job-item="true"]');
+      if (current) {
+        current.outerHTML = html;
+      } else {
+        container.insertAdjacentHTML('beforeend', html);
+      }
+    }
+
+    async function pollHDJob(jobId) {
+      stopHDJobPolling();
+      if (!jobId) {
+        return;
+      }
+      try {
+        const job = await getGenerationJob(jobId);
+        patchState({
+          lastHDJobId: job.id,
+          lastHDJobNo: job.job_no,
+          lastHDJobStatus: job.status,
+          lastHDJobProgress: job.progress || 0,
+          lastHDJobType: job.job_type || 'hd',
+        });
+        renderFallback(getState());
+        renderHDJobTimeline(job);
+        if (job.status === 'succeeded') {
+          toast('HD job finished');
+          return;
+        }
+        if (job.status === 'failed') {
+          toast('HD job failed');
+          return;
+        }
+        hdJobTimer = setTimeout(() => pollHDJob(jobId), 1500);
+      } catch (error) {
+        renderHDJobTimeline(null, error.message || 'Failed to get HD job status');
+        hdJobTimer = setTimeout(() => pollHDJob(jobId), 2500);
+      }
     }
 
     async function restoreStatus() {
@@ -111,17 +194,17 @@
         let payment = null;
         const round = [];
 
-        round.push(`<div class="timeline-item"><strong>状态轮询</strong><div class="muted">第 ${attempt} 次恢复订单与支付状态</div></div>`);
+        round.push(`<div class="timeline-item"><strong>Status poll</strong><div class="muted">Attempt ${attempt} to recover order and payment state</div></div>`);
 
         if (state.latestBackendOrderNo) {
           try {
             order = await getBackendOrder(state.latestBackendOrderNo);
-            round.push(`<div class="timeline-item done"><strong>订单状态</strong><div class="muted">${order.order_no} · ${order.status} · ${order.currency}</div></div>`);
+            round.push(`<div class="timeline-item done"><strong>Order</strong><div class="muted">${order.order_no} · ${order.status} · ${order.currency}</div></div>`);
           } catch (error) {
-            round.push(`<div class="timeline-item"><strong>订单状态恢复失败</strong><div class="muted">${error.message}</div></div>`);
+            round.push(`<div class="timeline-item"><strong>Order recovery failed</strong><div class="muted">${error.message}</div></div>`);
           }
         } else {
-          round.push('<div class="timeline-item"><strong>暂无后端订单号</strong><div class="muted">当前仍可用本地状态展示结果。</div></div>');
+          round.push('<div class="timeline-item"><strong>No backend order</strong><div class="muted">Fallback to local frontend state.</div></div>');
         }
 
         if (state.latestPaymentNo) {
@@ -131,23 +214,24 @@
               latestPaymentProvider: payment.provider,
               latestPaymentStatus: payment.status,
               latestCheckoutUrl: payment.checkout_url,
+              latestPaymentProviderMode: payment.provider_mode || null,
               latestPaymentFailureReason: payment.failure_reason || null,
             });
             renderRemoteSummary(getState(), payment);
-            round.push(`<div class="timeline-item done"><strong>支付状态</strong><div class="muted">${payment.payment_no} · ${payment.provider} · ${payment.status}</div></div>`);
+            round.push(`<div class="timeline-item done"><strong>Payment</strong><div class="muted">${payment.payment_no} · ${payment.provider} · ${payment.status}</div></div>`);
           } catch (error) {
-            round.push(`<div class="timeline-item"><strong>支付状态恢复失败</strong><div class="muted">${error.message}</div></div>`);
+            round.push(`<div class="timeline-item"><strong>Payment recovery failed</strong><div class="muted">${error.message}</div></div>`);
           }
         } else {
-          round.push('<div class="timeline-item"><strong>暂无支付单号</strong><div class="muted">说明支付流程还未真正走到会话层。</div></div>');
+          round.push('<div class="timeline-item"><strong>No payment session</strong><div class="muted">Checkout session has not been created yet.</div></div>');
         }
 
         items.splice(0, items.length, ...round);
 
         if (payment && ['failed', 'canceled', 'expired'].includes(payment.status)) {
-          items.push('<div class="timeline-item"><strong>支付结果已变更</strong><div class="muted">当前支付会话不是成功状态，页面将切换到失败页。</div></div>');
+          items.push('<div class="timeline-item"><strong>Payment changed</strong><div class="muted">Current payment session is not successful, redirecting to failed page.</div></div>');
           document.getElementById('payment-recovery').innerHTML = items.join('');
-          toast('检测到支付未完成，正在跳转失败页');
+          toast('Payment not completed');
           setTimeout(() => go('payment-failed.html'), 700);
           return;
         }
@@ -157,9 +241,9 @@
           if (backendOrderNo) {
             try {
               await ensureBackendFulfillment(backendOrderNo);
-              items.push('<div class="timeline-item done"><strong>????</strong><div class="muted">????????????????????????</div></div>');
+              items.push('<div class="timeline-item done"><strong>Fulfillment ready</strong><div class="muted">The backend fulfillment record is ready for this order.</div></div>');
             } catch (error) {
-              items.push(`<div class="timeline-item"><strong>??????</strong><div class="muted">${error.message}</div></div>`);
+              items.push(`<div class="timeline-item"><strong>Fulfillment sync failed</strong><div class="muted">${error.message}</div></div>`);
             }
           }
           if (!hasRecorded(payment.payment_no, 'paid')) {
@@ -179,31 +263,53 @@
               templateName: order ? order.template_name : undefined,
               resultId: order ? order.result_code : state.selectedResult,
               resultName: order ? order.result_name : undefined,
+              selectedResultAssetId: order ? order.selected_result_asset_id : undefined,
               billingMode: order ? order.billing_mode : state.billingMode,
               currency: order ? order.currency : state.selectedCurrency,
               country: order ? order.country : state.selectedCountry,
             });
           }
-          items.push('<div class="timeline-item done"><strong>????</strong><div class="muted">?????????????????????</div></div>');
+          if (order && order.selected_result_asset_id) {
+            try {
+              const hdJob = await ensureHDJob(order);
+              if (hdJob) {
+                items.push(`<div class="timeline-item done"><strong>HD job created</strong><div class="muted">${hdJob.job_no} / ${hdJob.status}</div></div>`);
+              }
+            } catch (error) {
+              items.push(`<div class="timeline-item"><strong>HD job create failed</strong><div class="muted">${error.message}</div></div>`);
+            }
+          }
+          items.push('<div class="timeline-item done"><strong>Payment confirmed</strong><div class="muted">Order and payment are synchronized. This page will keep tracking the HD job.</div></div>');
           document.getElementById('payment-recovery').innerHTML = items.join('');
-          toast('??????????');
+          const latestState = getState();
+          renderFallback(latestState);
+          if (latestState.lastHDJobId) {
+            renderHDJobTimeline({
+              job_no: latestState.lastHDJobNo || '-',
+              status: latestState.lastHDJobStatus || 'queued',
+              progress: latestState.lastHDJobProgress || 0,
+            });
+            if (!['succeeded', 'failed'].includes(latestState.lastHDJobStatus)) {
+              pollHDJob(latestState.lastHDJobId);
+            }
+          }
+          toast('Payment confirmed, HD job is being processed');
           return;
         }
 
         if (attempt < maxAttempts) {
-          items.push('<div class="timeline-item"><strong>等待下一次轮询</strong><div class="muted">支付平台回调可能有延迟，页面会继续自动恢复。</div></div>');
+          items.push('<div class="timeline-item"><strong>Waiting for next poll</strong><div class="muted">Provider callback may be delayed, the page will continue auto recovery.</div></div>');
           document.getElementById('payment-recovery').innerHTML = items.join('');
           await sleep(1200);
         }
       }
 
-      items.push('<div class="timeline-item"><strong>恢复超时</strong><div class="muted">暂未拿到最终支付成功状态，你可以稍后刷新页面，或去失败页 / 账户页查看最新情况。</div></div>');
+      items.push('<div class="timeline-item"><strong>Recovery timeout</strong><div class="muted">Final payment success state is not available yet. Refresh later or check account page.</div></div>');
       document.getElementById('payment-recovery').innerHTML = items.join('');
-      toast('支付状态仍在同步中');
+      toast('Payment status is still syncing');
     }
 
     restoreStatus();
   </script>
 </body>
 </html>
-

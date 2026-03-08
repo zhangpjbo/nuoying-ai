@@ -1,9 +1,12 @@
 package aigwsvc
 
 import (
+	"errors"
 	"fmt"
 	"strings"
+	"time"
 
+	"nuoying-ai/backend/internal/asset"
 	jobpkg "nuoying-ai/backend/internal/job"
 )
 
@@ -50,11 +53,13 @@ func bindProviderKey(provider RuntimeProviderConfig, assignedKey string) Runtime
 	return bound
 }
 
-func (s *Service) startRealJobExecution(item jobpkg.Item, providerID, modelTarget, assignedKey string) {
-	go s.executeRealJob(item, providerID, modelTarget, assignedKey)
+func (s *Service) startRealJobExecution(item jobpkg.Item, providerID, modelTarget, assignedKey, workerID string) {
+	go s.executeRealJob(item, providerID, modelTarget, assignedKey, workerID)
 }
 
-func (s *Service) executeRealJob(item jobpkg.Item, providerID, modelTarget, assignedKey string) {
+func (s *Service) executeRealJob(item jobpkg.Item, providerID, modelTarget, assignedKey, workerID string) {
+	stopHeartbeat := startJobHeartbeat(item.ID, workerID, s.workerHeartbeat)
+	defer stopHeartbeat()
 	if _, ok := jobpkg.UpdateRuntimeStatus(item.ID, "running", "assets_ready", "素材准备完成，开始向 AI provider 提交生成请求。", 18); !ok {
 		return
 	}
@@ -65,6 +70,11 @@ func (s *Service) executeRealJob(item jobpkg.Item, providerID, modelTarget, assi
 	if !ok {
 		failedItem, failed := jobpkg.Fail(item.ID, "未找到可用的 AI Provider 配置")
 		if failed {
+			jobpkg.FinishAttempt(failedItem, jobpkg.AttemptFinish{
+				Status:       "failed",
+				ErrorCode:    ErrorCodeUnknown,
+				ErrorMessage: failedItem.StageText,
+			})
 			s.SyncJob(failedItem)
 		}
 		return
@@ -72,6 +82,11 @@ func (s *Service) executeRealJob(item jobpkg.Item, providerID, modelTarget, assi
 	if !provider.Enabled {
 		failedItem, failed := jobpkg.Fail(item.ID, "当前 AI Provider 已禁用")
 		if failed {
+			jobpkg.FinishAttempt(failedItem, jobpkg.AttemptFinish{
+				Status:       "failed",
+				ErrorCode:    ErrorCodeUnknown,
+				ErrorMessage: failedItem.StageText,
+			})
 			s.SyncJob(failedItem)
 		}
 		return
@@ -79,6 +94,11 @@ func (s *Service) executeRealJob(item jobpkg.Item, providerID, modelTarget, assi
 	if !strings.EqualFold(fallback(provider.Protocol, ProtocolOpenAICompatible), ProtocolOpenAICompatible) {
 		failedItem, failed := jobpkg.Fail(item.ID, "当前 Provider 协议不是 OpenAI-compatible")
 		if failed {
+			jobpkg.FinishAttempt(failedItem, jobpkg.AttemptFinish{
+				Status:       "failed",
+				ErrorCode:    ErrorCodeUnknown,
+				ErrorMessage: failedItem.StageText,
+			})
 			s.SyncJob(failedItem)
 		}
 		return
@@ -98,24 +118,152 @@ func (s *Service) executeRealJob(item jobpkg.Item, providerID, modelTarget, assi
 		Prompt:    buildPreviewPrompt(item, provider, modelTarget),
 	})
 	if err != nil {
+		var previewErr *generatePreviewError
+		_ = errors.As(err, &previewErr)
+		policy := ClassifyFailure(err.Error())
+		if policy.Retryable && item.AttemptCount < maxAttempts(item) {
+			backoff := retryBackoff(item.AttemptCount)
+			if retriedItem, ok := jobpkg.ScheduleRetry(item.ID, policy.Code, err.Error(), backoff); ok {
+				jobpkg.FinishAttempt(retriedItem, jobpkg.AttemptFinish{
+					Status:          "failed",
+					HTTPStatus:      previewErrStatusCode(previewErr),
+					LatencyMS:       previewErrLatencyMS(previewErr),
+					ErrorCode:       policy.Code,
+					ErrorMessage:    err.Error(),
+					ResponseExcerpt: previewErrExcerpt(previewErr),
+				})
+				s.SyncRetry(retriedItem, policy)
+				jobpkg.ReleaseClaim(item.ID)
+				return
+			}
+		}
 		failedItem, failed := jobpkg.Fail(item.ID, fmt.Sprintf("AI 生成失败：%s", err.Error()))
 		if failed {
+			jobpkg.FinishAttempt(failedItem, jobpkg.AttemptFinish{
+				Status:          "failed",
+				HTTPStatus:      previewErrStatusCode(previewErr),
+				LatencyMS:       previewErrLatencyMS(previewErr),
+				ErrorCode:       policy.Code,
+				ErrorMessage:    err.Error(),
+				ResponseExcerpt: previewErrExcerpt(previewErr),
+			})
 			s.SyncJob(failedItem)
 		}
 		return
 	}
 
 	previewItems := buildPreviewItems(previewResult)
-	resultAssetIDs := syntheticResultAssetIDs(item.ID, len(previewItems))
+	resultAssets, err := registerGeneratedAssets(item, previewItems)
+	if err != nil {
+		failedItem, failed := jobpkg.Fail(item.ID, fmt.Sprintf("generated asset registration failed: %s", err.Error()))
+		if failed {
+			jobpkg.FinishAttempt(failedItem, jobpkg.AttemptFinish{
+				Status:       "failed",
+				ErrorCode:    ErrorCodeUnknown,
+				ErrorMessage: err.Error(),
+			})
+			s.SyncJob(failedItem)
+		}
+		return
+	}
+	bindPreviewItemsWithAssets(previewItems, resultAssets)
+	resultAssetIDs := assetIDs(resultAssets)
 	stageText := fmt.Sprintf("预览已生成完成，来源：%s / %s。", fallback(provider.Name, provider.ID), modelTarget)
 	completedItem, ok := jobpkg.CompleteWithPreviewItems(item.ID, previewItems, resultAssetIDs, stageText)
 	if !ok {
 		return
 	}
+	jobpkg.FinishAttempt(completedItem, jobpkg.AttemptFinish{
+		Status:          "succeeded",
+		HTTPStatus:      previewResult.StatusCode,
+		LatencyMS:       previewResult.LatencyMS,
+		ResponseExcerpt: previewResult.ResponseExcerpt,
+		OutputText:      previewResult.OutputText,
+		ImageURLs:       previewResult.ImageURLs,
+	})
 	s.SyncJob(completedItem)
 }
 
+func startJobHeartbeat(jobID int64, workerID string, interval time.Duration) func() {
+	trimmedWorkerID := strings.TrimSpace(workerID)
+	if jobID <= 0 || trimmedWorkerID == "" {
+		return func() {}
+	}
+	if interval <= 0 {
+		interval = 20 * time.Second
+	}
+	stop := make(chan struct{})
+	ticker := time.NewTicker(interval)
+	go func() {
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ticker.C:
+				jobpkg.HeartbeatClaim(jobID, trimmedWorkerID)
+			case <-stop:
+				return
+			}
+		}
+	}()
+	return func() {
+		close(stop)
+	}
+}
+
+func previewErrStatusCode(err *generatePreviewError) int {
+	if err == nil {
+		return 0
+	}
+	return err.StatusCode
+}
+
+func previewErrLatencyMS(err *generatePreviewError) int64 {
+	if err == nil {
+		return 0
+	}
+	return err.LatencyMS
+}
+
+func previewErrExcerpt(err *generatePreviewError) string {
+	if err == nil {
+		return ""
+	}
+	return err.ResponseExcerpt
+}
+
+func retryBackoff(attemptCount int) time.Duration {
+	if attemptCount <= 1 {
+		return 5 * time.Second
+	}
+	if attemptCount == 2 {
+		return 15 * time.Second
+	}
+	return 30 * time.Second
+}
+
+func maxAttempts(item jobpkg.Item) int {
+	if item.MaxAttempts > 0 {
+		return item.MaxAttempts
+	}
+	return 3
+}
+
 func buildPreviewPrompt(item jobpkg.Item, provider RuntimeProviderConfig, modelTarget string) string {
+	if !strings.EqualFold(strings.TrimSpace(item.JobType), "preview") {
+		promptParts := []string{
+			"Enhance the selected wedding image into a polished high-definition final result.",
+			"Preserve the selected composition and identity consistency.",
+			"Improve fabric texture, facial detail, lighting balance, and print readiness.",
+			fmt.Sprintf("Template ID: %d.", item.TemplateID),
+			fmt.Sprintf("Job type: %s.", fallback(item.JobType, "hd")),
+			fmt.Sprintf("Selected result asset ID: %d.", item.SelectedResultAssetID),
+			fmt.Sprintf("Refinement level: %s.", fallback(item.RefinementLevel, "natural")),
+			fmt.Sprintf("Provider: %s.", fallback(provider.Name, provider.ID)),
+			fmt.Sprintf("Model: %s.", modelTarget),
+			"Return one best final image result.",
+		}
+		return strings.Join(promptParts, " ")
+	}
 	promptParts := []string{
 		"Generate four wedding photo preview candidates for the same couple.",
 		"Keep the two people visually consistent across all candidates.",
@@ -178,4 +326,69 @@ func syntheticResultAssetIDs(jobID int64, count int) []int64 {
 		result = append(result, base+int64(index+1))
 	}
 	return result
+}
+
+func registerGeneratedAssets(item jobpkg.Item, previewItems []jobpkg.PreviewItem) ([]asset.Asset, error) {
+	requests := make([]asset.RegisterAssetRequest, 0, len(previewItems))
+	assetType := generatedAssetType(item)
+	for index, preview := range previewItems {
+		requests = append(requests, asset.RegisterAssetRequest{
+			FileKey:   generatedAssetFileKey(item, index),
+			FileName:  fmt.Sprintf("job-%d-preview-%d.jpg", item.ID, index+1),
+			FileURL:   strings.TrimSpace(preview.ImageURL),
+			AssetType: assetType,
+			Width:     1024,
+			Height:    1024,
+			FileSize:  estimateGeneratedAssetSize(preview),
+		})
+	}
+	if len(requests) == 0 {
+		requests = append(requests, asset.RegisterAssetRequest{
+			FileKey:   generatedAssetFileKey(item, 0),
+			FileName:  fmt.Sprintf("job-%d-preview-1.jpg", item.ID),
+			AssetType: assetType,
+			Width:     1024,
+			Height:    1024,
+			FileSize:  256 * 1024,
+		})
+	}
+	return asset.RegisterAssetsForUser(item.UserID, requests)
+}
+
+func generatedAssetType(item jobpkg.Item) string {
+	if strings.EqualFold(strings.TrimSpace(item.JobType), "preview") {
+		return "generated_preview"
+	}
+	return "generated_hd"
+}
+
+func generatedAssetFileKey(item jobpkg.Item, index int) string {
+	return fmt.Sprintf("generated/u%d/jobs/%d/preview-%d.jpg", item.UserID, item.ID, index+1)
+}
+
+func estimateGeneratedAssetSize(preview jobpkg.PreviewItem) int64 {
+	if strings.TrimSpace(preview.ImageURL) != "" {
+		return 512 * 1024
+	}
+	return 256 * 1024
+}
+
+func assetIDs(items []asset.Asset) []int64 {
+	result := make([]int64, 0, len(items))
+	for _, item := range items {
+		result = append(result, item.ID)
+	}
+	return result
+}
+
+func bindPreviewItemsWithAssets(previewItems []jobpkg.PreviewItem, assets []asset.Asset) {
+	for index := range previewItems {
+		if index >= len(assets) {
+			break
+		}
+		previewItems[index].AssetID = assets[index].ID
+		if strings.TrimSpace(previewItems[index].ImageURL) == "" {
+			previewItems[index].ImageURL = assets[index].FileURL
+		}
+	}
 }

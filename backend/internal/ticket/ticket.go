@@ -9,6 +9,7 @@ import (
 
 	"nuoying-ai/backend/internal/fulfillment"
 	"nuoying-ai/backend/internal/order"
+	"nuoying-ai/backend/internal/persistence"
 )
 
 type NoteItem struct {
@@ -44,6 +45,12 @@ var (
 )
 
 func EnsureIssue(orderNo, source, summary string) Item {
+	if persistence.Enabled() {
+		item, err := ensureIssueInDB(orderNo, source, summary)
+		if err == nil {
+			return item
+		}
+	}
 	orderItem, _ := order.Get(orderNo)
 	normalizedSummary := normalizeSummary(summary)
 	mu.Lock()
@@ -88,6 +95,9 @@ func SyncFromFulfillments(items []fulfillment.Item) []Item {
 }
 
 func List() []Item {
+	if persistence.Enabled() {
+		return listFromDB(0)
+	}
 	mu.Lock()
 	defer mu.Unlock()
 	result := make([]Item, 0, len(tickets))
@@ -101,6 +111,9 @@ func List() []Item {
 }
 
 func Update(ticketNo string, req UpdateRequest) (Item, error) {
+	if persistence.Enabled() {
+		return updateInDB(ticketNo, req)
+	}
 	mu.Lock()
 	defer mu.Unlock()
 	item, ok := tickets[ticketNo]
@@ -125,6 +138,9 @@ func Update(ticketNo string, req UpdateRequest) (Item, error) {
 }
 
 func ListByUser(userID int64) []Item {
+	if persistence.Enabled() {
+		return listFromDB(userID)
+	}
 	items := List()
 	result := make([]Item, 0, len(items))
 	for _, item := range items {

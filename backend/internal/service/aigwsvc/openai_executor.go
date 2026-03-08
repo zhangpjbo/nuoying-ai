@@ -42,13 +42,36 @@ type GeneratePreviewRequest struct {
 type GeneratePreviewResult struct {
 	Provider        string   `json:"provider"`
 	ModelName       string   `json:"model_name"`
+	StatusCode      int      `json:"status_code,omitempty"`
+	LatencyMS       int64    `json:"latency_ms,omitempty"`
 	OutputText      string   `json:"output_text,omitempty"`
 	ImageURLs       []string `json:"image_urls,omitempty"`
 	ResponseExcerpt string   `json:"response_excerpt,omitempty"`
 }
 
+type generatePreviewError struct {
+	StatusCode      int
+	LatencyMS       int64
+	ResponseExcerpt string
+	Message         string
+}
+
+func (e *generatePreviewError) Error() string {
+	if e == nil {
+		return "preview execution failed"
+	}
+	if strings.TrimSpace(e.Message) != "" {
+		return e.Message
+	}
+	if e.StatusCode > 0 {
+		return fmt.Sprintf("upstream status %d", e.StatusCode)
+	}
+	return "preview execution failed"
+}
+
 type openAIImageAPIResult struct {
 	StatusCode      int
+	LatencyMS       int64
 	ImageURLs       []string
 	OutputText      string
 	ResponseExcerpt string
@@ -226,6 +249,7 @@ func executeOpenAICompatiblePreview(req GeneratePreviewRequest) (GeneratePreview
 	}
 
 	if shouldUseImagesAPI(provider, modelName) {
+		startedAt := time.Now()
 		imageResult, err := executeOpenAICompatibleImages(provider, modelName, prompt, 4)
 		if err != nil {
 			imageResult, err = executeOpenAICompatibleImages(provider, modelName, prompt, 1)
@@ -233,9 +257,14 @@ func executeOpenAICompatiblePreview(req GeneratePreviewRequest) (GeneratePreview
 				return GeneratePreviewResult{}, err
 			}
 		}
+		if imageResult.LatencyMS <= 0 {
+			imageResult.LatencyMS = time.Since(startedAt).Milliseconds()
+		}
 		return GeneratePreviewResult{
 			Provider:        provider.ID,
 			ModelName:       modelName,
+			StatusCode:      imageResult.StatusCode,
+			LatencyMS:       imageResult.LatencyMS,
 			OutputText:      imageResult.OutputText,
 			ImageURLs:       imageResult.ImageURLs,
 			ResponseExcerpt: imageResult.ResponseExcerpt,
@@ -243,6 +272,7 @@ func executeOpenAICompatiblePreview(req GeneratePreviewRequest) (GeneratePreview
 	}
 
 	client := &http.Client{Timeout: 60 * time.Second}
+	startedAt := time.Now()
 	payload, err := json.Marshal(map[string]any{
 		"model":       modelName,
 		"messages":    []map[string]string{{"role": "user", "content": prompt}},
@@ -263,18 +293,29 @@ func executeOpenAICompatiblePreview(req GeneratePreviewRequest) (GeneratePreview
 
 	resp, err := client.Do(httpReq)
 	if err != nil {
-		return GeneratePreviewResult{}, err
+		return GeneratePreviewResult{}, &generatePreviewError{
+			LatencyMS: time.Since(startedAt).Milliseconds(),
+			Message:   err.Error(),
+		}
 	}
 	defer resp.Body.Close()
 
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 128*1024))
+	latencyMS := time.Since(startedAt).Milliseconds()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return GeneratePreviewResult{}, fmt.Errorf("upstream status %d: %s", resp.StatusCode, truncateText(string(body), 300))
+		return GeneratePreviewResult{}, &generatePreviewError{
+			StatusCode:      resp.StatusCode,
+			LatencyMS:       latencyMS,
+			ResponseExcerpt: truncateText(string(body), 300),
+			Message:         fmt.Sprintf("upstream status %d: %s", resp.StatusCode, truncateText(string(body), 300)),
+		}
 	}
 
 	return GeneratePreviewResult{
 		Provider:        provider.ID,
 		ModelName:       modelName,
+		StatusCode:      resp.StatusCode,
+		LatencyMS:       latencyMS,
 		OutputText:      extractChatExcerpt(body),
 		ImageURLs:       extractPossibleImageURLs(body),
 		ResponseExcerpt: truncateText(string(body), 500),
@@ -298,6 +339,7 @@ func executeOpenAICompatibleImages(provider RuntimeProviderConfig, modelName, pr
 	}
 
 	client := &http.Client{Timeout: 90 * time.Second}
+	startedAt := time.Now()
 	httpReq, err := http.NewRequest(http.MethodPost, joinOpenAIURL(baseURL, "/images/generations"), bytes.NewReader(raw))
 	if err != nil {
 		return openAIImageAPIResult{}, err
@@ -307,17 +349,26 @@ func executeOpenAICompatibleImages(provider RuntimeProviderConfig, modelName, pr
 
 	resp, err := client.Do(httpReq)
 	if err != nil {
-		return openAIImageAPIResult{}, err
+		return openAIImageAPIResult{}, &generatePreviewError{
+			LatencyMS: time.Since(startedAt).Milliseconds(),
+			Message:   err.Error(),
+		}
 	}
 	defer resp.Body.Close()
 
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 2*1024*1024))
 	result := openAIImageAPIResult{
 		StatusCode:      resp.StatusCode,
+		LatencyMS:       time.Since(startedAt).Milliseconds(),
 		ResponseExcerpt: truncateText(string(body), 500),
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return result, fmt.Errorf("upstream status %d: %s", resp.StatusCode, truncateText(string(body), 300))
+		return result, &generatePreviewError{
+			StatusCode:      resp.StatusCode,
+			LatencyMS:       result.LatencyMS,
+			ResponseExcerpt: truncateText(string(body), 300),
+			Message:         fmt.Sprintf("upstream status %d: %s", resp.StatusCode, truncateText(string(body), 300)),
+		}
 	}
 	result.ImageURLs, result.OutputText = extractGeneratedImages(body)
 	return result, nil

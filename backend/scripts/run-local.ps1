@@ -52,6 +52,10 @@ Write-Host "Loaded .env from $envFile"
 Write-Host "Go cache: $env:GOCACHE"
 Write-Host "GOPROXY: $env:GOPROXY"
 Write-Host "Starting in $backendRoot"
+Write-Host "JOB_EXECUTION_MODE: $env:JOB_EXECUTION_MODE"
+Write-Host "WORKER_POLL_INTERVAL_MS: $env:WORKER_POLL_INTERVAL_MS"
+Write-Host "WORKER_HEARTBEAT_INTERVAL_SECONDS: $env:WORKER_HEARTBEAT_INTERVAL_SECONDS"
+Write-Host "WORKER_RECOVER_TIMEOUT_SECONDS: $env:WORKER_RECOVER_TIMEOUT_SECONDS"
 
 Push-Location $backendRoot
 try {

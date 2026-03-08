@@ -8,6 +8,7 @@ import (
 
 	"nuoying-ai/backend/internal/config"
 	"nuoying-ai/backend/internal/order"
+	"nuoying-ai/backend/internal/persistence"
 )
 
 type Method struct {
@@ -119,6 +120,9 @@ func ListMethods(country, currency, billingMode string) []Method {
 }
 
 func CreateCheckout(req CheckoutRequest) (Session, error) {
+	if persistence.Enabled() {
+		return createCheckoutInDB(req)
+	}
 	if req.OrderNo == "" {
 		return Session{}, fmt.Errorf("order_no is required")
 	}
@@ -172,6 +176,9 @@ func CreateCheckout(req CheckoutRequest) (Session, error) {
 }
 
 func HandleWebhook(providerName string, req WebhookRequest) (Session, order.Item, error) {
+	if persistence.Enabled() {
+		return handleWebhookInDB(providerName, req)
+	}
 	provider, ok := findProvider(providerName)
 	if !ok {
 		return Session{}, order.Item{}, fmt.Errorf("payment provider is not registered")
@@ -235,6 +242,9 @@ func HandleWebhook(providerName string, req WebhookRequest) (Session, order.Item
 }
 
 func GetSession(paymentNo string) (Session, bool) {
+	if persistence.Enabled() {
+		return getSessionFromDB(paymentNo)
+	}
 	paymentMu.Lock()
 	defer paymentMu.Unlock()
 	session, ok := sessions[paymentNo]
@@ -331,6 +341,9 @@ func matches(value string, rules []string) bool {
 }
 
 func ListSessions() []Session {
+	if persistence.Enabled() {
+		return listSessionsFromDB(0)
+	}
 	paymentMu.Lock()
 	defer paymentMu.Unlock()
 	items := make([]Session, 0, len(sessions))
@@ -341,6 +354,9 @@ func ListSessions() []Session {
 }
 
 func ListSessionsByUser(userID int64) []Session {
+	if persistence.Enabled() {
+		return listSessionsFromDB(userID)
+	}
 	items := ListSessions()
 	result := make([]Session, 0, len(items))
 	for _, item := range items {

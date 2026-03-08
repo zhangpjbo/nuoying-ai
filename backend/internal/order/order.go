@@ -4,6 +4,9 @@ import (
 	"fmt"
 	"sync"
 	"time"
+
+	"nuoying-ai/backend/internal/asset"
+	"nuoying-ai/backend/internal/persistence"
 )
 
 const (
@@ -22,6 +25,7 @@ type CreateRequest struct {
 	TemplateCode    string `json:"template_code"`
 	TemplateName    string `json:"template_name"`
 	ResultCode      string `json:"result_code"`
+	SelectedResultAssetID int64 `json:"selected_result_asset_id,omitempty"`
 	ResultName      string `json:"result_name"`
 	PrintOptionID   string `json:"print_option_id"`
 	PrintOptionName string `json:"print_option_name"`
@@ -42,6 +46,8 @@ type Item struct {
 	TemplateCode    string    `json:"template_code"`
 	TemplateName    string    `json:"template_name"`
 	ResultCode      string    `json:"result_code"`
+	SelectedResultAssetID int64 `json:"selected_result_asset_id,omitempty"`
+	SelectedResultAsset   *asset.Asset `json:"selected_result_asset,omitempty"`
 	ResultName      string    `json:"result_name"`
 	PrintOptionID   string    `json:"print_option_id"`
 	PrintOptionName string    `json:"print_option_name"`
@@ -79,6 +85,9 @@ func CreateForUser(userID int64, req CreateRequest) (Item, error) {
 	if userID <= 0 {
 		userID = 1
 	}
+	if persistence.Enabled() {
+		return createForUserInDB(userID, req)
+	}
 
 	orderMu.Lock()
 	defer orderMu.Unlock()
@@ -95,6 +104,7 @@ func CreateForUser(userID int64, req CreateRequest) (Item, error) {
 		TemplateCode:    req.TemplateCode,
 		TemplateName:    req.TemplateName,
 		ResultCode:      req.ResultCode,
+		SelectedResultAssetID: req.SelectedResultAssetID,
 		ResultName:      req.ResultName,
 		PrintOptionID:   req.PrintOptionID,
 		PrintOptionName: req.PrintOptionName,
@@ -112,9 +122,17 @@ func CreateForUser(userID int64, req CreateRequest) (Item, error) {
 }
 
 func Get(orderNo string) (Item, bool) {
+	if persistence.Enabled() {
+		item, ok := getFromDB(orderNo)
+		if ok {
+			enrichSelectedResultAsset(&item)
+		}
+		return item, ok
+	}
 	orderMu.Lock()
 	defer orderMu.Unlock()
 	item, ok := orders[orderNo]
+	enrichSelectedResultAsset(&item)
 	return item, ok
 }
 
@@ -127,6 +145,9 @@ func MarkFailed(orderNo string) (Item, error) {
 }
 
 func UpdateStatus(orderNo, status string) (Item, error) {
+	if persistence.Enabled() {
+		return updateStatusInDB(orderNo, status)
+	}
 	orderMu.Lock()
 	defer orderMu.Unlock()
 	item, ok := orders[orderNo]
@@ -140,16 +161,31 @@ func UpdateStatus(orderNo, status string) (Item, error) {
 }
 
 func List() []Item {
+	if persistence.Enabled() {
+		items := listFromDB(0)
+		for index := range items {
+			enrichSelectedResultAsset(&items[index])
+		}
+		return items
+	}
 	orderMu.Lock()
 	defer orderMu.Unlock()
 	items := make([]Item, 0, len(orders))
 	for _, item := range orders {
+		enrichSelectedResultAsset(&item)
 		items = append(items, item)
 	}
 	return items
 }
 
 func ListByUser(userID int64) []Item {
+	if persistence.Enabled() {
+		items := listFromDB(userID)
+		for index := range items {
+			enrichSelectedResultAsset(&items[index])
+		}
+		return items
+	}
 	items := List()
 	result := make([]Item, 0, len(items))
 	for _, item := range items {
@@ -158,4 +194,15 @@ func ListByUser(userID int64) []Item {
 		}
 	}
 	return result
+}
+
+func enrichSelectedResultAsset(item *Item) {
+	if item == nil || item.SelectedResultAssetID <= 0 {
+		return
+	}
+	assetItem, ok := asset.Get(item.SelectedResultAssetID)
+	if !ok {
+		return
+	}
+	item.SelectedResultAsset = &assetItem
 }

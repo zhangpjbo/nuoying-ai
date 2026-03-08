@@ -36,7 +36,10 @@ func New(cfg config.Config) *gin.Engine {
 		v1.GET("/templates", handler.ListTemplates)
 
 		v1.POST("/generation-jobs", handler.CreateGenerationJob)
+		v1.GET("/generation-jobs", handler.ListGenerationJobs)
 		v1.GET("/generation-jobs/:id", handler.GetGenerationJob)
+		v1.GET("/generation-jobs/:id/attempts", handler.ListGenerationJobAttempts)
+		v1.GET("/generation-jobs/:id/events", handler.ListGenerationJobEvents)
 
 		v1.GET("/payment-methods", handler.ListPaymentMethods)
 		v1.POST("/orders", handler.CreateOrder)
@@ -56,6 +59,10 @@ func New(cfg config.Config) *gin.Engine {
 		v1.POST("/refunds", handler.CreateRefund)
 		v1.GET("/ops/reconciliation", handler.GetReconciliationOverview)
 		v1.GET("/ops/ai-gateway", handler.GetAIGatewayOverview)
+		v1.GET("/ops/generation-jobs", handler.ListOpsGenerationJobs)
+		v1.GET("/ops/generation-attempts", handler.ListOpsGenerationAttempts)
+		v1.GET("/ops/generation-events", handler.ListOpsGenerationEvents)
+		v1.GET("/ops/generation-stats", handler.GetOpsGenerationStats)
 		v1.GET("/ops/ai-gateway/config", handler.GetAIGatewayConfig)
 		v1.PUT("/ops/ai-gateway/config", handler.UpdateAIGatewayConfig)
 		v1.POST("/ops/ai-gateway/config/test", handler.TestAIGatewayProvider)

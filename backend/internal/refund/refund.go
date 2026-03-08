@@ -8,6 +8,7 @@ import (
 
 	"nuoying-ai/backend/internal/order"
 	"nuoying-ai/backend/internal/payment"
+	"nuoying-ai/backend/internal/persistence"
 )
 
 type Item struct {
@@ -35,6 +36,9 @@ var (
 )
 
 func Create(req CreateRequest) (Item, error) {
+	if persistence.Enabled() {
+		return createInDB(req)
+	}
 	orderItem, ok := order.Get(req.OrderNo)
 	if !ok {
 		return Item{}, fmt.Errorf("order not found")
@@ -69,6 +73,9 @@ func Create(req CreateRequest) (Item, error) {
 }
 
 func List() []Item {
+	if persistence.Enabled() {
+		return listFromDB(0)
+	}
 	mu.Lock()
 	defer mu.Unlock()
 	result := make([]Item, 0, len(refunds))
@@ -96,6 +103,9 @@ func latestPaymentNo(orderNo string) string {
 }
 
 func ListByUser(userID int64) []Item {
+	if persistence.Enabled() {
+		return listFromDB(userID)
+	}
 	items := List()
 	result := make([]Item, 0, len(items))
 	for _, item := range items {
